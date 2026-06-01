@@ -256,23 +256,13 @@ impl DeviceDispatcher {
             x => x * strength_scaling, // Scale the pressure for stronger presses
         }
     }
-
+    
     fn raw_pen_abs_to_pen_abs_events(&mut self, x_axis: i32, y_axis: i32, pressure: i32) {
-        self.virtual_pen.emit(&[InputEvent::new(
-            EventType::ABSOLUTE,
-            AbsoluteAxisType::ABS_X.0,
-            x_axis,
-        )]).expect("Error emitting ABS_X.");
-        self.virtual_pen.emit(&[InputEvent::new(
-            EventType::ABSOLUTE,
-            AbsoluteAxisType::ABS_Y.0,
-            y_axis,
-        )]).expect("Error emitting ABS_Y.");
-        self.virtual_pen.emit(&[InputEvent::new(
-            EventType::ABSOLUTE,
-            AbsoluteAxisType::ABS_PRESSURE.0,
-            pressure,
-        )]).expect("Error emitting Pressure.");
+        let events = [  InputEvent::new(EventType::ABSOLUTE,AbsoluteAxisType::ABS_X.0,x_axis,),
+                        InputEvent::new(EventType::ABSOLUTE,AbsoluteAxisType::ABS_Y.0,y_axis,),
+                        InputEvent::new(EventType::ABSOLUTE,AbsoluteAxisType::ABS_PRESSURE.0,pressure,)];
+        
+        self.virtual_pen.emit(&events).expect("Error emitting pen input.");
     }
 
     fn pen_emit_touch(&mut self, raw_data: &RawDataReader) {
