@@ -1,114 +1,108 @@
-use rusb::{
-    devices, ConfigDescriptor, Device, DeviceHandle, Error as RusbError, GlobalContext,
-    InterfaceDescriptor, TransferType,
-};
-
 use std::time::Duration;
 
+use rusb::{
+    ConfigDescriptor, Context, Device, DeviceHandle, Direction, Error as RusbError, TransferType,
+    UsbContext,
+};
+
+pub const REPORT_BYTES: usize = 64;
+const FULL_MODE_REPORT: [u8; 8] = [0x08, 0x03, 0x00, 0xff, 0xf0, 0x00, 0xff, 0xf0];
+const CONTROL_TIMEOUT: Duration = Duration::from_millis(250);
+const READ_TIMEOUT: Duration = Duration::from_secs(1);
+
 pub struct PhysicalDevice {
-    device: Device<GlobalContext>,
-    device_handle: DeviceHandle<GlobalContext>,
-    endpoint_address: u8,
+    handle: DeviceHandle<Context>,
+    endpoint: u8,
 }
 
 impl PhysicalDevice {
-    pub fn new(vid: u16, pid: u16) -> Self {
-        let device = Self::get_target_device(vid, pid).expect("Error finding device.");
+    pub fn open(vid: u16, pid: u16) -> Result<Self, String> {
+        let context = Context::new().map_err(|e| format!("starting libusb: {e}"))?;
+        let device = find_device(&context, vid, pid)?;
+        let mut handle = device
+            .open()
+            .map_err(|e| format!("opening the device: {e} (permissions? see the README)"))?;
 
-        PhysicalDevice {
-            endpoint_address: 0,
-            device_handle: device.open().expect("Error opening device."),
-            device,
-        }
-    }
-
-    pub fn init(&mut self) -> &mut Self {
-        self.device_handle
+        handle
             .set_auto_detach_kernel_driver(true)
-            .expect("Error detaching old driver.");
+            .map_err(|e| format!("detaching the kernel driver: {e}"))?;
 
-        let configurations = Self::get_configurations(&self.device);
-        let interface_descriptors = Self::get_hid_interface_descriptors(&configurations);
+        let configs = configurations(&device);
+        let (interface, endpoint) =
+            interrupt_endpoint(&configs).ok_or("no 64-byte HID interrupt endpoint found")?;
 
-        for interface_descriptor in interface_descriptors {
-            self.device_handle
-                .claim_interface(interface_descriptor.interface_number())
-                .expect("Error claiming interface.");
-            for endpoint_descriptor in interface_descriptor.endpoint_descriptors() {
-                if endpoint_descriptor.transfer_type() == TransferType::Interrupt
-                    && endpoint_descriptor.max_packet_size() == 64
-                {
-                    self.endpoint_address = endpoint_descriptor.address();
-                }
-            }
-        }
-        self.reset();
-        self
+        handle
+            .claim_interface(interface)
+            .map_err(|e| format!("claiming interface {interface}: {e}"))?;
+        handle
+            .reset()
+            .map_err(|e| format!("resetting the device: {e}"))?;
+
+        Ok(PhysicalDevice { handle, endpoint })
     }
 
-    pub fn reset(&mut self) {
-        self.device_handle.reset().expect("Erro reseting device.");
+    pub fn set_full_mode(&self) -> Result<(), String> {
+        self.set_report(0x0308, 2, &FULL_MODE_REPORT)
+            .map_err(|e| format!("enabling full mode: {e}"))
     }
 
-    pub fn read_device_responses(&self, buffer: &mut [u8]) -> Result<usize, RusbError> {
-        self.device_handle
-            .read_interrupt(self.endpoint_address, buffer, Duration::from_secs(3))
+    pub fn set_report(&self, value: u16, index: u16, report: &[u8]) -> Result<(), RusbError> {
+        self.handle
+            .write_control(0x21, 0x09, value, index, report, CONTROL_TIMEOUT)
+            .map(|_| ())
     }
 
-    pub fn set_full_mode(&mut self) -> &mut Self {
-        const REPORTS: [[u8; 8]; 1] = [[0x08, 0x03, 0x00, 0xff, 0xf0, 0x00, 0xff, 0xf0]];
-        let reports_as_slices: Vec<&[u8]> = REPORTS.iter().map(|r| &r[..]).collect();
-        self.set_report(&reports_as_slices)
-            .expect("Error sending report.");
-        self
+    pub fn read(&self, buffer: &mut [u8; REPORT_BYTES]) -> Result<usize, RusbError> {
+        self.handle
+            .read_interrupt(self.endpoint, buffer, READ_TIMEOUT)
     }
 
-    pub fn set_report(&mut self, reports: &[&[u8]]) -> Result<(), RusbError> {
-        for report in reports.iter() {
-            self.device_handle.write_control(
-                0x21,
-                0x9,
-                0x0308,
-                2,
-                report,
-                Duration::from_millis(250),
-            )?;
-        }
+    pub fn read_with_timeout(
+        &self,
+        buffer: &mut [u8; REPORT_BYTES],
+        timeout: Duration,
+    ) -> Result<usize, RusbError> {
+        self.handle.read_interrupt(self.endpoint, buffer, timeout)
+    }
+}
 
-        Ok(())
-    }
+fn find_device(context: &Context, vid: u16, pid: u16) -> Result<Device<Context>, String> {
+    context
+        .devices()
+        .map_err(|e| format!("listing USB devices: {e}"))?
+        .iter()
+        .find(|device| match device.device_descriptor() {
+            Ok(d) => d.vendor_id() == vid && d.product_id() == pid,
+            Err(_) => false,
+        })
+        .ok_or_else(|| format!("device {vid:04x}:{pid:04x} not found"))
+}
 
-    fn is_target_device(vid: u16, pid: u16, device: &Device<GlobalContext>) -> bool {
-        let device_descriptor = device.device_descriptor().unwrap();
-        device_descriptor.vendor_id() == vid && device_descriptor.product_id() == pid
-    }
+fn configurations(device: &Device<Context>) -> Vec<ConfigDescriptor> {
+    let count = match device.device_descriptor() {
+        Ok(descriptor) => descriptor.num_configurations(),
+        Err(_) => return Vec::new(),
+    };
+    (0..count)
+        .filter_map(|n| device.config_descriptor(n).ok())
+        .collect()
+}
 
-    fn get_target_device(vid: u16, pid: u16) -> Result<Device<GlobalContext>, RusbError> {
-        match devices()?
-            .iter()
-            .find(|device| Self::is_target_device(vid, pid, device))
-        {
-            Some(device) => Ok(device),
-            None => Err(RusbError::NoDevice),
-        }
-    }
-    fn get_hid_interface_descriptors(
-        config_descriptors: &[ConfigDescriptor],
-    ) -> Vec<InterfaceDescriptor> {
-        config_descriptors
-            .iter()
-            .flat_map(|config_descriptor| config_descriptor.interfaces())
-            .flat_map(|interface| interface.descriptors())
-            .filter(|interface_descriptor| {
-                interface_descriptor.class_code() == rusb::constants::LIBUSB_CLASS_HID
-            })
-            .collect()
-    }
-
-    fn get_configurations(device: &Device<GlobalContext>) -> Vec<ConfigDescriptor> {
-        let device_descriptor = device.device_descriptor().unwrap();
-        (0..device_descriptor.num_configurations())
-            .filter_map(|n| device.config_descriptor(n).ok())
-            .collect()
-    }
+/// Claim only the interface that actually carries the tablet reports.
+fn interrupt_endpoint(configs: &[ConfigDescriptor]) -> Option<(u8, u8)> {
+    configs
+        .iter()
+        .flat_map(|config| config.interfaces())
+        .flat_map(|interface| interface.descriptors())
+        .filter(|descriptor| descriptor.class_code() == rusb::constants::LIBUSB_CLASS_HID)
+        .find_map(|descriptor| {
+            descriptor
+                .endpoint_descriptors()
+                .find(|endpoint| {
+                    endpoint.direction() == Direction::In
+                        && endpoint.transfer_type() == TransferType::Interrupt
+                        && endpoint.max_packet_size() as usize == REPORT_BYTES
+                })
+                .map(|endpoint| (descriptor.interface_number(), endpoint.address()))
+        })
 }

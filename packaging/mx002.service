@@ -1,0 +1,26 @@
+[Unit]
+Description=MX002 graphics tablet driver
+Documentation=https://github.com/marvinbelfort/mx002_linux_driver
+After=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/mx002
+Restart=on-failure
+RestartSec=5s
+
+# Hardening that applies to user units (seccomp/prctl, no namespaces).
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
+
+[Install]
+WantedBy=default.target

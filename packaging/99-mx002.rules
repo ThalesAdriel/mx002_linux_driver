@@ -1,0 +1,5 @@
+# Access to the MX002 tablet (08f2:6811) without root.
+SUBSYSTEM=="usb", ATTRS{idVendor}=="08f2", ATTRS{idProduct}=="6811", TAG+="uaccess", GROUP="mx002", MODE="0660"
+
+# /dev/uinput can inject input events, so restrict it to the mx002 group.
+KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="mx002", MODE="0660", OPTIONS+="static_node=uinput"

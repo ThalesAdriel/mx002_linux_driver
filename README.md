@@ -1,36 +1,24 @@
-# MX002 Linux User-Space Driver
+# MX002 Linux driver
 
-This README provides information about the Linux user-space driver for the graphics tablet sold in Brazil as the Multilaser MX002. The driver supports various rebranded versions of the same device.
+User-space driver for the graphics tablet sold in Brazil as the Multilaser MX002,
+and for rebranded versions of the same hardware.
 
-# Changes made:
-Added a small snippet to regulate the touch and pen proximity sensitivity.Other things like strength of the line are also taken on consideration,even though not tested.The changes can be made in this snippet:
+Leia em [português](README.pt-BR.md).
 
-    fn normalize_pressure(raw_pressure: i32) -> i32 {
-        let proximity_threshold = 600; // Adjust for proximity sensitivity
-        let strength_scaling = 2; // Adjust for strength of the press
-    
-        match 1740 - raw_pressure {
-            x if x <= proximity_threshold => 0,
-            x => x * strength_scaling, // Scale the pressure for stronger presses
-        }
-    }
+## Supported devices
 
-Be wary that the lower the threshold goes,the more probable it is for the pen to be detected wrongly.Make it a very big number,and the touch will stop working(But the rover will still woker.
-## Supported Devices
-
-This driver is intended for use with the following devices:
 - Multilaser MX002
 - VINSA 1060Plus
 - Gotop Information Inc. [T501] Driver Inside Tablet
-- 10moons G10/1060plus
+- 10moons G10 / 1060plus
 
-To check if this driver is compatible with your device, you can run the following command:
+To check whether yours is supported:
 
 ```bash
 lsusb | grep 08f2:6811
 ```
 
-If your device is supported, the output should look similar to this:
+A supported device prints something like this:
 
 ```
 Bus 001 Device 005: ID 08f2:6811 Gotop Information Inc. [T501] Driver Inside Tablet
@@ -38,86 +26,199 @@ Bus 001 Device 005: ID 08f2:6811 Gotop Information Inc. [T501] Driver Inside Tab
 
 ## Features
 
-- Utilizes the tablet's full area.
-- All 12 physical buttons are functional.
-- Both stylus buttons are operational.
-- Supports about 700 levels of pressure sensitivity. While the device is marketed with 8192 levels, the hardware only reports 1024, of which roughly 700 are usable without risking damage to the stylus.
+- Uses the full tablet area.
+- All 12 physical buttons work, with configurable key combinations.
+- Both stylus buttons work.
+- About 700 usable pressure levels. The device is marketed as having 8192, but
+  the hardware only reports 1024, and going much past 700 risks damaging the
+  stylus.
+- The strip printed along the edge of the tablet becomes 10 configurable
+  shortcuts.
+- Maps the tablet area onto a single monitor without `xinput`, so it works under
+  Wayland too.
 
 ## Installation
 
-To build and run the driver, follow these steps:  
-[You will need rust installed](https://wiki.archlinux.org/title/rust)
+You need [Rust](https://www.rust-lang.org/tools/install) installed.
 
 ```bash
-git clone git@github.com:marvinbelfort/mx002_linux_driver.git
+git clone https://github.com/marvinbelfort/mx002_linux_driver.git
 cd mx002_linux_driver
+sudo ./install.sh
+```
+
+The script builds the project as your own user rather than as root, installs the
+binary to `/usr/local/bin`, creates the `mx002` group and adds you to it,
+installs the udev rules, and installs a systemd user service. Then:
+
+```bash
+systemctl --user enable --now mx002
+```
+
+Log out and back in once so your session picks up the `mx002` group. To remove
+everything, run `sudo ./install.sh --uninstall`.
+
+### Manual installation
+
+```bash
 cargo build --release
+sudo install -Dm755 target/release/mx002 /usr/local/bin/mx002
+sudo install -Dm644 packaging/99-mx002.rules /etc/udev/rules.d/99-mx002.rules
+sudo groupadd --system mx002 && sudo usermod -aG mx002 "$USER"
+sudo modprobe uinput && sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
 
-The driver will be located in `target/release/mx002`.
+Running `sudo ./mx002` works as well. In that case the driver gives up root as
+soon as it has opened the USB device and `/dev/uinput`.
 
-## Usage
+## Configuration
 
-To run the driver, you have two options:
-
-1. **Run as Root:**
-
-   ```bash
-   sudo ./mx002
-   ```
-
-2. **Create a udev Rule:**
-
-   For Arch Linux (this may vary by distribution):
-
-   ```bash
-   echo 'SUBSYSTEM=="usb", ATTRS{idVendor}=="08f2", ATTRS{idProduct}=="6811", TAG+="uaccess"' > /etc/udev/rules.d/99-mx002.rules
-   sudo udevadm control --reload-rules
-   sudo udevadm trigger
-   ```
-
-   This allows any user to run the driver without needing sudo.
-
-## Multiple Monitors:
-
-Show input devices with:
-```bash
-xinput
-
-⎡ Virtual core pointer                    	id=2	[master pointer  (3)]
-... 
-⎜   ↳ virtual_tablet Pen (0)                  	id=10	[slave  pointer  (2)]
-⎣ Virtual core keyboard                   	id=3	[master keyboard (2)]
-...
-    ↳ virtual_tablet                          	id=8	[slave  keyboard (3)]
-    ↳ virtual_tablet                          	id=9	[slave  keyboard (3)]
-```
-
-If you can't see the entry "virtual_tablet Pen", move the pen a bit and run the command again.
-Remember it's id (10 in the example)
-
-List existing monitors:
-```
-xrandr | rg '\bconnected\b'
-
-HDMI-0 connected primary 2560x1080+0+0 (normal left inverted right x axis y axis) 673mm x 284mm
-DP-2 connected 1680x1050+2560+84 (normal left inverted right x axis y axis) 473mm x 296mm
-```
-
-So, to map the pen's movement only to monitor 2, use:
+The driver reads `$XDG_CONFIG_HOME/mx002.conf`, `~/.config/mx002.conf`, or
+`/etc/mx002.conf`, in that order. With none of them present it falls back to
+defaults that match the original driver. A commented example lives in
+[packaging/mx002.conf](packaging/mx002.conf).
 
 ```bash
+mx002 --list-keys      # key names the config accepts
+mx002 -c ./my.conf     # test a specific file
+mx002 --no-config      # ignore config files and use the defaults
+```
+
+### Keys
+
+```ini
+button.0  = KEY_TAB
+button.7  = KEY_LEFTCTRL+KEY_KPMINUS
+pen.4     = BTN_STYLUS
+```
+
+Buttons run from 0 to 13, with 10 and 11 absent from the hardware. A binding
+takes up to four keys. Stylus buttons are indexed by the raw value the device
+sends, which is 4 for one button and 6 for the other.
+
+Holding a button repeats the key the way a keyboard does, rather than firing once
+per tablet report as it used to. To get the old behavior back, or to stop repeats
+entirely:
+
+```ini
+repeat_delay_ms = 300   # 0 repeats immediately
+repeat_rate_hz  = 30    # 0 disables repeating
+```
+
+### Multiple monitors
+
+Find your screen geometry:
+
+```bash
+xrandr | grep " connected"
+```
+
+```
+HDMI-0 connected primary 2560x1080+0+0 ...
+DP-2   connected 1680x1050+2560+84 ...
+```
+
+Those two screens span a desktop of 4240x1134. To confine the pen to DP-2:
+
+```ini
+desktop = 4240x1134
+screen  = 1680x1050+2560+84
+```
+
+You can also use just part of the tablet surface, which lets you match the aspect
+ratio of your screen so strokes keep their proportions. Crop the area in raw
+units from 0 to 4096:
+
+```ini
+tablet_area = 0,500,4096,3600
+```
+
+For a rotated tablet there are `swap_axes`, `invert_x`, and `invert_y`.
+
+The older `xinput` approach still works on X11:
+
+```bash
+xinput                                  # find the id of "virtual_tablet Pen"
 xinput map-to-output 10 "DP-2"
 ```
 
+### Pen sensitivity
 
+```ini
+pressure_base      = 1740   # raw value with the pen off the surface
+pressure_threshold = 600    # lower is more sensitive, and more prone to false touches
+pressure_scale     = 2      # stroke strength
+```
 
-## TODOs
+The lower the threshold goes, the more likely the pen is to register contact that
+was not there. Raise it far enough and touch stops working altogether, though the
+cursor still tracks the pen.
 
-- Enable more direct configuration of emitted key combinations.
-- Implement mapping of the tablet area vs. multiple monitors.
-- Exhaust the SET REPORT HID protocol combinations to determine if any of them enable the advertised pressure of 8192. (but I really suspect that's all there is to it.)
-- Add support for the 10 virtual buttons.
+### Virtual buttons
+
+The strip printed along the edge of the tablet is not separate hardware. It is
+part of the drawing surface. The driver splits a rectangle of that surface into
+10 equal zones along the X axis, and touching a zone fires a shortcut instead of
+drawing.
+
+```ini
+strip.enabled = true
+strip.area    = 0,0,4096,300
+strip.0 = KEY_LEFTCTRL+KEY_Z
+strip.1 = KEY_LEFTCTRL+KEY_Y
+```
+
+Where the strip sits varies between models. To find yours, run the driver, open
+`evtest` on the `virtual_tablet Pen` device, then touch the corners of the
+printed strip and note the coordinates.
+
+## Security
+
+The driver parses bytes that come from a USB device, so it treats that input as
+untrusted:
+
+- It reads a report field only when the device actually sent enough bytes. A
+  short report will not make the driver reinterpret stale buffer contents.
+- No code path reachable from device data can panic. The binary is built with
+  `panic = "abort"`, which would turn a panic into a denial of service.
+- It clamps coordinates and pressure to the range it declared to the kernel.
+- It claims only the HID interface it actually reads from.
+- Under `sudo` it calls `prctl(NO_NEW_PRIVS)` and drops privileges irreversibly
+  once the devices are open.
+- Running as root, it rejects config files that root does not own, or that group
+  or others can write to.
+- Config files have limits on size, line count, and line length, and the driver
+  validates key names against the evdev table.
+- The udev rules grant `/dev/uinput` to the `mx002` group rather than to every
+  logged-in user. Anyone in that group can inject input events.
+
+## Protocol probe
+
+```bash
+mx002 --probe
+```
+
+This sweeps the HID SET REPORT combinations and prints the pressure range seen
+for each one, which shows whether any of them unlocks the advertised 8192 levels.
+Keep the pen pressed and moving during the run, which takes about a minute. If
+the tablet stops responding afterward, unplug it and plug it back in.
+
+## Roadmap
+
+- [x] Direct configuration of the emitted key combinations.
+- [x] Mapping the tablet area against multiple monitors.
+- [x] Support for the 10 virtual buttons.
+- [ ] Exhaust the SET REPORT combinations to determine whether any of them
+      enables the advertised pressure of 8192. The tool is written (`--probe`),
+      but it still has to be run against the hardware. The suspicion remains that
+      1024 is all there is.
+
+## Development
+
+```bash
+cargo test
+cargo clippy --all-targets
+```
 
 ## References
 
@@ -125,4 +226,3 @@ xinput map-to-output 10 "DP-2"
 - [Learning about the possibility of creating user-space drivers](https://github.com/alex-s-v/10moons-driver)
 
 This code is a combination of the two above, with some improvements.
-
