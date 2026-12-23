@@ -67,7 +67,8 @@ systemctl --user enable --now mx002
 ```
 
 Log out and back in once so your session picks up the `mx002` group. To remove
-everything, run `sudo ./install.sh --uninstall`.
+the driver, run `sudo ./install.sh --uninstall`. To also delete the configuration
+and the `mx002` group, run `sudo ./install.sh --purge`.
 
 ### Manual installation
 

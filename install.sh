@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install the MX002 driver. Usage: sudo ./install.sh [--uninstall]
+# Install the MX002 driver. Usage: sudo ./install.sh [--uninstall | --purge]
 set -eu
 
 PREFIX="${PREFIX:-/usr/local}"
@@ -15,14 +15,28 @@ die() { echo "error: $*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo $0 $*"
 
-if [ "${1:-}" = "--uninstall" ]; then
+if [ "${1:-}" = "--uninstall" ] || [ "${1:-}" = "--purge" ]; then
     if [ -n "${SUDO_USER:-}" ]; then
-        su - "$SUDO_USER" -c 'systemctl --user disable --now mx002.service' 2>/dev/null ||
-            echo "Stop the service by hand: systemctl --user disable --now mx002"
+        # su clears the variable that systemctl --user needs to find the session.
+        RUNTIME="XDG_RUNTIME_DIR=/run/user/$(id -u "$SUDO_USER")"
+        su - "$SUDO_USER" -c "$RUNTIME systemctl --user disable --now mx002.service" 2>/dev/null ||
+            echo "Could not stop the service. If it is running: systemctl --user stop mx002"
     fi
     rm -f "$BINDIR/mx002" "$UDEV_RULE" "$MODULES_CONF" "$UNIT"
+    systemctl daemon-reload 2>/dev/null || true
     udevadm control --reload-rules && udevadm trigger || true
-    echo "Removed. The config at $CONFIG and the $GROUP group were kept."
+    if [ "$1" = "--uninstall" ]; then
+        echo "Removed. The configuration and the $GROUP group were kept (--purge removes them)."
+        exit 0
+    fi
+    rm -f "$CONFIG"
+    if [ -n "${SUDO_USER:-}" ]; then
+        su - "$SUDO_USER" -c 'rm -f "$HOME/.config/mx002.conf"'
+    fi
+    if getent group "$GROUP" >/dev/null; then
+        groupdel "$GROUP"
+    fi
+    echo "Removed, along with the configuration and the $GROUP group."
     exit 0
 fi
 
