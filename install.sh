@@ -9,7 +9,7 @@ MODULES_CONF=/etc/modules-load.d/mx002.conf
 UNIT=/etc/systemd/user/mx002.service
 CONFIG=/etc/mx002.conf
 GROUP=mx002
-SRC=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+SRC=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -31,6 +31,7 @@ if [ "${1:-}" = "--uninstall" ] || [ "${1:-}" = "--purge" ]; then
     fi
     rm -f "$CONFIG"
     if [ -n "${SUDO_USER:-}" ]; then
+        # shellcheck disable=SC2016 # expanded by the shell of the user
         su - "$SUDO_USER" -c 'rm -f "$HOME/.config/mx002.conf"'
     fi
     if getent group "$GROUP" >/dev/null; then
