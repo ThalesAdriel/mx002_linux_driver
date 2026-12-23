@@ -28,21 +28,26 @@ fi
 
 [ -z "${1:-}" ] || die "unknown option: $1"
 
-# Build as the user who called sudo, never as root.
-BUILDER="${SUDO_USER:-root}"
-command -v cargo >/dev/null 2>&1 || su - "$BUILDER" -c 'command -v cargo' >/dev/null 2>&1 ||
-    die "cargo not found. Install Rust: https://rustup.rs"
+# Release archives ship the binary next to this script.
+BINARY="$SRC/mx002"
+if [ ! -x "$BINARY" ]; then
+    # Build as the user who called sudo, never as root.
+    BINARY="$SRC/target/release/mx002"
+    BUILDER="${SUDO_USER:-root}"
+    command -v cargo >/dev/null 2>&1 || su - "$BUILDER" -c 'command -v cargo' >/dev/null 2>&1 ||
+        die "cargo not found. Install Rust: https://rustup.rs"
 
-echo "==> Building (as $BUILDER)"
-if [ "$BUILDER" = root ]; then
-    ( cd "$SRC" && cargo build --release )
-else
-    su - "$BUILDER" -c "cd '$SRC' && cargo build --release"
+    echo "==> Building (as $BUILDER)"
+    if [ "$BUILDER" = root ]; then
+        ( cd "$SRC" && cargo build --release )
+    else
+        su - "$BUILDER" -c "cd '$SRC' && cargo build --release"
+    fi
+    [ -x "$BINARY" ] || die "binary was not produced"
 fi
-[ -x "$SRC/target/release/mx002" ] || die "binary was not produced"
 
 echo "==> Installing the binary into $BINDIR"
-install -Dm755 "$SRC/target/release/mx002" "$BINDIR/mx002"
+install -Dm755 "$BINARY" "$BINDIR/mx002"
 
 echo "==> Creating the $GROUP group"
 getent group "$GROUP" >/dev/null || groupadd --system "$GROUP"

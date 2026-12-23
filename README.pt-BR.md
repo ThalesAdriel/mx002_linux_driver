@@ -37,6 +37,18 @@ Bus 001 Device 005: ID 08f2:6811 Gotop Information Inc. [T501] Driver Inside Tab
 
 ## Instalação
 
+A [página de releases](https://github.com/ThalesAdriel/mx002_linux_driver/releases)
+tem um binário pronto para Linux x86_64 com glibc 2.31 ou mais nova. Não precisa de
+Rust:
+
+```bash
+tar xf mx002-*-x86_64-linux.tar.gz
+cd mx002-*-x86_64-linux
+sudo ./install.sh
+```
+
+### A partir do código
+
 Você precisa do [Rust](https://wiki.archlinux.org/title/rust) instalado.
 
 ```bash

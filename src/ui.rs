@@ -13,9 +13,9 @@ use crate::config::{Config, DEFAULTS, MAX_FILE_BYTES};
 const TIMEOUT: Option<Duration> = Some(Duration::from_secs(10));
 const MAX_HEAD_BYTES: u64 = 16 * 1024;
 const TEXT: &str = "text/plain";
-const NOT_FOUND: &str = "<!doctype html><html lang=en><meta charset=utf-8>\
-<meta name=viewport content='width=device-width'><title>Page not found</title>\
-<h1>Page not found</h1><p>Open the address that <code>mx002 --configure</code> printed.";
+const NOT_FOUND: &str = "<!doctype html><html lang=pt-BR><meta charset=utf-8>\
+<meta name=viewport content='width=device-width'><title>Página não encontrada</title>\
+<h1>Página não encontrada</h1><p>Abra o endereço que o <code>mx002 --configure</code> mostrou.";
 
 type Reply = (&'static str, &'static str, String);
 
@@ -123,7 +123,7 @@ impl Server {
                 Err(e) => ("500 Internal Server Error", TEXT, e.to_string()),
             }),
             (Some("POST"), Some("config")) if length > MAX_FILE_BYTES => {
-                let message = format!("The file would be larger than {MAX_FILE_BYTES} bytes.");
+                let message = format!("O arquivo passaria de {MAX_FILE_BYTES} bytes.");
                 Ok(("413 Content Too Large", TEXT, message))
             }
             (Some("POST"), Some("config")) => {
@@ -154,7 +154,7 @@ impl Server {
             return ("422 Unprocessable Content", TEXT, message);
         }
         if let Err(e) = self.replace(text) {
-            let message = format!("Could not write {}: {e}.", self.target.display());
+            let message = format!("Não foi possível gravar {}: {e}.", self.target.display());
             return ("500 Internal Server Error", TEXT, message);
         }
         ("200 OK", TEXT, self.restart_service().into())
@@ -182,11 +182,11 @@ impl Server {
         };
         // The service only reads the default path.
         if crate::user_config().as_ref() != Some(&self.target) || !systemctl("is-active") {
-            "Saved. Start or restart the driver to use the new settings."
+            "Salvo. Inicie ou reinicie o driver para usar as novas configurações."
         } else if systemctl("restart") {
-            "Saved. The driver restarted with the new settings."
+            "Salvo. O driver reiniciou com as novas configurações."
         } else {
-            "Saved, but the driver did not restart. Check: systemctl --user status mx002"
+            "Salvo, mas o driver não reiniciou. Veja: systemctl --user status mx002"
         }
     }
 }

@@ -134,7 +134,7 @@ def scenario(browser, url, conf):
     check("nothing is pending at first", browser.js("return pending()"), 0)
     browser.shot("desktop-light")
 
-    save("Saved")
+    save("Salvo")
     check("saving without changes keeps the file", open(conf).read(), START)
 
     browser.type('[id="field-button.0"]', "ctrl + z")
@@ -150,8 +150,8 @@ def scenario(browser, url, conf):
     browser.js("""const range = document.querySelector('[data-slider=pressure_threshold] input[type=range]');
         range.value = 400; range.dispatchEvent(new Event('input', { bubbles: true }));""")
     check("the slider moves the number", values("pressure_threshold"), "400")
-    check("changes are counted", browser.text("#status"), "6 unsaved changes")
-    save("Saved")
+    check("changes are counted", browser.text("#status"), "6 mudanças não salvas")
+    save("Salvo")
     check("only the changed lines moved", open(conf).read(),
           "# my notes\nbutton.0 = KEY_LEFTCTRL+KEY_Z  # brush\nbutton.10 = KEY_X\nswap_axes = true\n"
           "button.1 = KEY_LEFTCTRL+KEY_LEFTSHIFT+KEY_S\npressure_threshold = 400\n"
@@ -161,15 +161,15 @@ def scenario(browser, url, conf):
 
     before = open(conf).read()
     browser.type('[id="field-button.2"]', "<img src=x onerror=alert(1)>")
-    check("a bad key is explained next to its field", '" is not a key name' in browser.text('[id="error-button.2"]'))
+    check("a bad key is explained next to its field", '" não é o nome de uma tecla' in browser.text('[id="error-button.2"]'))
     check("typed markup stays text", browser.js("return document.querySelectorAll('img').length"), 0)
-    save("Error: 1 field needs fixing")
+    save("Erro: Corrija 1 campo")
     check("focus goes to the bad field", browser.js("return document.activeElement.id"), "field-button.2")
     browser.shot("error")
     browser.type('[id="field-button.2"]', "alt")
     check("the error leaves once fixed", browser.js("return document.querySelectorAll('.error').length"), 0)
     browser.click('[data-check="strip.enabled"]')
-    save("Error: 1 field needs fixing")
+    save("Erro: Corrija 1 campo")
     check("nothing invalid was written", open(conf).read(), before)
 
     browser.click("#discard")
@@ -185,7 +185,7 @@ def scenario(browser, url, conf):
     with open(conf, "a") as hand:
         hand.write("mystery = 1\n")
     browser.type('[id="field-button.9"]', "KEY_F9")
-    save('unknown setting: "mystery"')
+    save('opção desconhecida: "mystery"')
     check("a server error keeps what was typed", values("button.9"), "KEY_F9")
     with open(conf, "w") as hand:
         hand.write(before)
@@ -238,7 +238,7 @@ def main():
         server.kill()
         browser.type('[id="field-button.9"]', "KEY_F8")
         browser.click("#save")
-        browser.until("document.querySelector('#status').textContent.includes('lost its server')")
+        browser.until("document.querySelector('#status').textContent.includes('perdeu o servidor')")
         print("ok  a closed server is reported\nall passed")
     finally:
         server.kill()

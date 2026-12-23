@@ -91,7 +91,7 @@ fn body(reply: &str) -> &str {
 fn serves_the_page_and_its_data() {
     let page = Page::open("serves");
     for (path, expected) in [
-        ("", "<title>MX002 tablet settings</title>"),
+        ("", "<title>Configurações do tablet MX002</title>"),
         ("style.css", "--radius:"),
         ("app.js", "'use strict'"),
         ("icon.svg", "<svg"),
@@ -110,7 +110,7 @@ fn serves_the_page_and_its_data() {
 fn saves_and_restarts_the_service() {
     let page = Page::open("saves");
     let text = "# mine\nbutton.0 = KEY_A\n";
-    assert!(body(&page.save(text)).contains("driver restarted"));
+    assert!(body(&page.save(text)).contains("driver reiniciou"));
     assert_eq!(fs::read_to_string(page.file()).unwrap(), text);
     assert_eq!(body(&page.get(&format!("{}config", page.base))), text);
     assert_eq!(

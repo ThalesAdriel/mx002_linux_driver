@@ -39,6 +39,17 @@ Bus 001 Device 005: ID 08f2:6811 Gotop Information Inc. [T501] Driver Inside Tab
 
 ## Installation
 
+The [releases page](https://github.com/ThalesAdriel/mx002_linux_driver/releases)
+has a ready-made binary for x86_64 Linux with glibc 2.31 or newer. No Rust needed:
+
+```bash
+tar xf mx002-*-x86_64-linux.tar.gz
+cd mx002-*-x86_64-linux
+sudo ./install.sh
+```
+
+### From source
+
 You need [Rust](https://www.rust-lang.org/tools/install) installed.
 
 ```bash
@@ -90,7 +101,7 @@ mx002 --no-config      # ignore config files and use the defaults
 mx002 --configure
 ```
 
-This opens a page in your browser with every setting below: record shortcuts from
+This opens a page, in Portuguese, in your browser with every setting below: record shortcuts from
 the keyboard, pick a connected screen, and adjust the pen. Saving edits
 `~/.config/mx002.conf` in place, keeps your comments, and restarts the service if
 it is running. The page is served only on `127.0.0.1`, under a random address that
