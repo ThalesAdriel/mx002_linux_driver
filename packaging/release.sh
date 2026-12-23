@@ -16,8 +16,8 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src \
 rm -rf "${DIST:?}/$NAME"
 mkdir -p "$DIST/$NAME"
 cp target/portable/release/mx002 install.sh README.md README.pt-BR.md "$DIST/$NAME/"
-cp -r packaging "$DIST/$NAME/"
-rm "$DIST/$NAME/packaging/release.sh"
+cp -R packaging "$DIST/$NAME/"
+rm "$DIST/$NAME/packaging/release.sh" "$DIST/$NAME/packaging/release-notes.md"
 tar -C "$DIST" --owner=0 --group=0 -czf "$DIST/$NAME.tar.gz" "$NAME"
 ( cd "$DIST" && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256" )
 echo "$DIST/$NAME.tar.gz"

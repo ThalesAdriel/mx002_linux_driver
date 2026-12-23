@@ -257,6 +257,10 @@ MX002_BASELINE=/caminho/do/mx002/antigo cargo test --release
 MX002_BASELINE=/caminho/do/mx002/antigo cargo test --release --test driver -- --ignored --nocapture
 ```
 
+O CI roda tudo isso, além de instalar e desinstalar o pacote, a cada push e pull
+request. Para publicar um release, mude a versão no `Cargo.toml`, faça o commit e envie
+uma tag igual, como `v1.2.3`.
+
 ## Referências
 
 - [Ferramenta que habilita o modo expandido, da DigiMend](https://github.com/DIGImend/10moons-tools)

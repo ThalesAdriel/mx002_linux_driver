@@ -255,6 +255,10 @@ MX002_BASELINE=/path/to/old/mx002 cargo test --release
 MX002_BASELINE=/path/to/old/mx002 cargo test --release --test driver -- --ignored --nocapture
 ```
 
+CI runs all of this, plus an install and uninstall of the packaged archive, on every
+push and pull request. To publish a release, change the version in `Cargo.toml`,
+commit, and push a matching tag such as `v1.2.3`.
+
 ## References
 
 - [Tool that enables expanded mode for the tablet, by DigiMend](https://github.com/DIGImend/10moons-tools)
