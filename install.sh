@@ -24,7 +24,8 @@ if [ "${1:-}" = "--uninstall" ] || [ "${1:-}" = "--purge" ]; then
     fi
     rm -f "$BINDIR/mx002" "$UDEV_RULE" "$MODULES_CONF" "$UNIT"
     systemctl daemon-reload 2>/dev/null || true
-    udevadm control --reload-rules && udevadm trigger || true
+    udevadm control --reload-rules || true
+    udevadm trigger || true
     if [ "$1" = "--uninstall" ]; then
         echo "Removed. The configuration and the $GROUP group were kept (--purge removes them)."
         exit 0
