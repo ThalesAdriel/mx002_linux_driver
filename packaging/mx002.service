@@ -19,7 +19,8 @@ LockPersonality=true
 MemoryDenyWriteExecute=true
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
-RestrictAddressFamilies=AF_UNIX
+# libusb watches for devices over netlink and fails to start without it.
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
 UMask=0077
 
 [Install]

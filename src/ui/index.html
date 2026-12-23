@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configurações do tablet MX002</title>
+<meta name="description" content="Atalhos, sensibilidade da caneta e mapeamento de tela do driver do tablet MX002.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<main>
+  <h1>Configurações do tablet MX002</h1>
+  <p>Ao salvar, as mudanças vão para <code id="path">mx002.conf</code>.</p>
+  <p id="loading" role="status">Carregando as configurações</p>
+  <noscript><p>Esta página precisa de JavaScript. Você também pode editar o arquivo à mão.</p></noscript>
+
+  <form id="form" novalidate hidden>
+    <section aria-labelledby="buttons">
+      <div>
+        <h2 id="buttons">Botões do tablet</h2>
+        <p>Grave um atalho ou digite até quatro teclas unidas por +. Deixe o campo vazio para desligar o botão.</p>
+      </div>
+      <div class="combos" data-combos="button" data-ids="0 1 2 3 4 5 6 7 8 9 12 13" data-label="Botão"></div>
+    </section>
+
+    <section aria-labelledby="pen">
+      <div>
+        <h2 id="pen">Caneta</h2>
+        <p id="pressure"></p>
+      </div>
+      <div>
+        <div class="combos">
+          <div data-combo="pen.4" data-label="Primeiro botão da caneta"></div>
+          <div data-combo="pen.6" data-label="Segundo botão da caneta"></div>
+        </div>
+        <div data-slider="pressure_threshold" data-label="Pressão necessária para desenhar" data-max="2000" data-limit="65535" data-step="10"></div>
+        <div data-slider="pressure_scale" data-label="Força do traço" data-min="1" data-max="10" data-limit="64"></div>
+        <details>
+          <summary>Calibração</summary>
+          <div class="numbers" data-numbers="pressure_base" data-min="1" data-labels="Leitura bruta com a caneta levantada"></div>
+        </details>
+      </div>
+    </section>
+
+    <section aria-labelledby="mapping">
+      <div>
+        <h2 id="mapping">Mapeamento de tela</h2>
+        <p>A parte destacada do tablet controla a parte destacada da área de trabalho.</p>
+      </div>
+      <div>
+        <div class="maps">
+          <figure><svg id="tablet-map" role="img" aria-label="Área ativa do tablet" preserveAspectRatio="none"></svg><figcaption>Tablet</figcaption></figure>
+          <figure><svg id="desktop-map" role="img" aria-label="Tela alcançada pela caneta"></svg><figcaption>Área de trabalho</figcaption></figure>
+        </div>
+        <div id="screens" class="choices" role="group" aria-label="Usar uma tela conectada"></div>
+        <p id="screens-status" role="status">Procurando telas conectadas</p>
+        <div class="checks">
+          <label><input type="checkbox" data-check="swap_axes"> Trocar os eixos</label>
+          <label><input type="checkbox" data-check="invert_x"> Inverter esquerda e direita</label>
+          <label><input type="checkbox" data-check="invert_y"> Inverter cima e baixo</label>
+        </div>
+        <details>
+          <summary>Medidas exatas</summary>
+          <fieldset><legend>Área do tablet, em unidades brutas de 0 a 4096</legend>
+            <div class="numbers" data-numbers="tablet_area" data-labels="Esquerda,Topo,Direita,Base"></div></fieldset>
+          <fieldset><legend>Área de trabalho inteira, em pixels</legend>
+            <div class="numbers" data-numbers="desktop" data-min="1" data-labels="Largura,Altura"></div></fieldset>
+          <fieldset><legend>Tela da caneta, em pixels</legend>
+            <div class="numbers" data-numbers="screen" data-labels="Largura,Altura,A partir da esquerda,A partir do topo"></div></fieldset>
+        </details>
+      </div>
+    </section>
+
+    <section aria-labelledby="strip">
+      <div>
+        <h2 id="strip">Faixa de atalhos</h2>
+        <p>A faixa impressa no tablet se divide em 10 zonas. Tocar em uma zona envia as teclas dela em vez de desenhar.</p>
+      </div>
+      <div>
+        <div class="checks"><label><input type="checkbox" data-check="strip.enabled"> Usar a faixa</label></div>
+        <div class="combos" data-combos="strip" data-ids="0 1 2 3 4 5 6 7 8 9" data-label="Zona"></div>
+        <details>
+          <summary>Posição da faixa</summary>
+          <fieldset><legend>Área da faixa, em unidades brutas de 0 a 4096</legend>
+            <div class="numbers" data-numbers="strip.area" data-labels="Esquerda,Topo,Direita,Base"></div></fieldset>
+        </details>
+      </div>
+    </section>
+
+    <section aria-labelledby="repeat">
+      <div>
+        <h2 id="repeat">Repetição de teclas</h2>
+        <p>Vale enquanto um botão do tablet está pressionado. Com 0 repetições por segundo, ela fica desligada.</p>
+      </div>
+      <div>
+        <div data-slider="repeat_delay_ms" data-label="Espera antes de repetir, em milissegundos" data-max="1000" data-limit="5000" data-step="10"></div>
+        <div data-slider="repeat_rate_hz" data-label="Repetições por segundo" data-max="60" data-limit="250"></div>
+      </div>
+    </section>
+
+    <button type="button" id="defaults">Restaurar padrões</button>
+
+    <div id="bar">
+      <p id="status" role="status"></p>
+      <button type="button" id="undo" hidden>Desfazer</button>
+      <button type="button" id="discard">Descartar mudanças</button>
+      <button type="submit" id="save">Salvar</button>
+    </div>
+  </form>
+  <datalist id="keys"></datalist>
+</main>
+</body>
+</html>

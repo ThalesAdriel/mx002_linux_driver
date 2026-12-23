@@ -37,6 +37,18 @@ Bus 001 Device 005: ID 08f2:6811 Gotop Information Inc. [T501] Driver Inside Tab
 
 ## Instalação
 
+A [página de releases](https://github.com/ThalesAdriel/mx002_linux_driver/releases)
+tem um binário pronto para Linux x86_64 com glibc 2.31 ou mais nova. Não precisa de
+Rust:
+
+```bash
+tar xf mx002-*-x86_64-linux.tar.gz
+cd mx002-*-x86_64-linux
+sudo ./install.sh
+```
+
+### A partir do código
+
 Você precisa do [Rust](https://wiki.archlinux.org/title/rust) instalado.
 
 ```bash
@@ -54,7 +66,8 @@ systemctl --user enable --now mx002
 ```
 
 Faça logout e login uma vez para que a sessão pegue o grupo `mx002`. Para
-remover tudo, rode `sudo ./install.sh --uninstall`.
+remover o driver, rode `sudo ./install.sh --uninstall`. Para apagar também a
+configuração e o grupo `mx002`, rode `sudo ./install.sh --purge`.
 
 ### Instalação manual
 
@@ -84,6 +97,19 @@ mx002 --no-config      # ignora os arquivos e usa os padrões
 
 As mensagens do programa e os comentários do arquivo de exemplo estão em inglês,
 como é praxe no código.
+
+### Página de configuração
+
+```bash
+mx002 --configure
+```
+
+Abre no navegador uma página com todas as opções abaixo: grave atalhos pelo
+teclado, escolha um monitor conectado e ajuste a caneta. Salvar edita o
+`~/.config/mx002.conf` no lugar, mantém os seus comentários e reinicia o serviço
+se ele estiver rodando. A página fica disponível só em `127.0.0.1`, em um endereço
+aleatório que muda a cada execução, até você apertar Ctrl+C. Para editar outro
+arquivo, use `--config CAMINHO`.
 
 ### Teclas
 
@@ -188,8 +214,7 @@ como não confiável:
   irreversível assim que os dispositivos estão abertos.
 - Rodando como root, ele recusa arquivos de configuração que não pertençam ao
   root, ou em que grupo ou outros possam escrever.
-- Os arquivos de configuração têm limite de tamanho, de número de linhas e de
-  comprimento de linha, e o driver valida os nomes de tecla contra a tabela do
+- Os arquivos de configuração têm limite de tamanho, e o driver valida os nomes de tecla contra a tabela do
   evdev.
 - As regras udev dão o `/dev/uinput` ao grupo `mx002` em vez de a todo usuário
   logado. Quem está nesse grupo consegue injetar eventos de entrada.
@@ -220,6 +245,16 @@ um minuto. Se o tablet parar de responder depois, desconecte e conecte de novo.
 ```bash
 cargo test
 cargo clippy --all-targets
+tests/ui.py            # página de configuração em um Firefox headless
+```
+
+O `tests/driver.rs` roda o binário de verdade contra uma libusb e um uinput falsos
+(`tests/shim.c`), então precisa de um compilador C, mas não do tablet. Para comparar
+dois builds relatório por relatório, ou medir o desempenho em 1000 rodadas:
+
+```bash
+MX002_BASELINE=/caminho/do/mx002/antigo cargo test --release
+MX002_BASELINE=/caminho/do/mx002/antigo cargo test --release --test driver -- --ignored --nocapture
 ```
 
 ## Referências

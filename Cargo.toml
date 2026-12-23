@@ -1,6 +1,6 @@
 [package]
 name = "mx002"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "User-space driver for the Multilaser MX002 graphics tablet and rebrands"
 
@@ -8,7 +8,10 @@ description = "User-space driver for the Multilaser MX002 graphics tablet and re
 evdev = "0.12.1"
 libc = "0.2"
 rusb = "0.9.3"
-signal-hook = "0.3.17"
+
+[features]
+# Build libusb into the binary, for releases that run on any distribution.
+vendored = ["rusb/vendored"]
 
 [profile.release]
 strip = true

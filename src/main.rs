@@ -2,25 +2,23 @@ mod config;
 mod physical_device;
 mod probe;
 mod security;
+mod ui;
 mod virtual_device;
 
 use std::env;
+use std::io::Write;
 use std::path::PathBuf;
-use std::process;
+use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::time::Duration;
 
 use rusb::Error as RusbError;
-use signal_hook::consts::signal::{SIGINT, SIGQUIT, SIGTERM};
-use signal_hook::flag::register;
 
 use config::Config;
-use physical_device::PhysicalDevice;
-use virtual_device::{DeviceDispatcher, Report};
+use physical_device::{PhysicalDevice, REPORT_BYTES};
+use virtual_device::DeviceDispatcher;
 
-const VID: u16 = 0x08f2;
-const PID: u16 = 0x6811;
-const SYSTEM_CONFIG: &str = "/etc/mx002.conf";
+const READ_TIMEOUT: Duration = Duration::from_secs(1);
 const MAX_CONSECUTIVE_ERRORS: u32 = 64;
 const USAGE: &str = "\
 mx002 - user-space driver for the Multilaser MX002 tablet (08f2:6811)
@@ -29,6 +27,7 @@ Usage: mx002 [OPTIONS]
 
   -c, --config PATH  read this configuration file
   -n, --no-config    ignore configuration files and use the defaults
+      --configure    edit the configuration in the browser
       --probe        sweep the device's SET REPORT combinations
       --list-keys    list the key names the configuration accepts
   -h, --help         show this help
@@ -36,22 +35,25 @@ Usage: mx002 [OPTIONS]
 
 Configuration: $XDG_CONFIG_HOME/mx002.conf, ~/.config/mx002.conf or /etc/mx002.conf";
 
-fn main() {
-    if let Err(message) = run() {
-        eprintln!("mx002: {message}");
-        process::exit(1);
+static QUIT: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn quit(_signal: libc::c_int) {
+    QUIT.store(true, Ordering::Relaxed);
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("mx002: {message}");
+            ExitCode::FAILURE
+        }
     }
 }
 
-enum Mode {
-    Run,
-    Probe,
-}
-
 fn run() -> Result<(), String> {
-    let mut mode = Mode::Run;
+    let (mut probing, mut configuring, mut skip_config) = (false, false, false);
     let mut explicit_config = None;
-    let mut skip_config = false;
 
     let mut args = env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -65,10 +67,12 @@ fn run() -> Result<(), String> {
                 return Ok(());
             }
             "--list-keys" => {
-                list_keys();
+                // A closed pipe is not worth a panic, so ignore the result.
+                let _ = std::io::stdout().write_all(key_names().as_bytes());
                 return Ok(());
             }
-            "--probe" => mode = Mode::Probe,
+            "--probe" => probing = true,
+            "--configure" => configuring = true,
             "-n" | "--no-config" => skip_config = true,
             "-c" | "--config" => {
                 explicit_config = Some(PathBuf::from(args.next().ok_or("--config needs a path")?));
@@ -76,109 +80,88 @@ fn run() -> Result<(), String> {
             other => return Err(format!("unknown option: {other:?} (try --help)")),
         }
     }
+    if configuring {
+        return ui::run(explicit_config);
+    }
 
-    let config = match (skip_config, explicit_config) {
-        (true, _) => Config::default(),
-        (false, Some(path)) => Config::load(&path)?,
-        (false, None) => match find_config() {
-            Some(path) => {
+    let explicit = explicit_config.is_some();
+    let config = match explicit_config.or_else(find_config) {
+        Some(path) if !skip_config => {
+            if !explicit {
                 println!("Using configuration {}.", path.display());
-                Config::load(&path)?
             }
-            None => Config::default(),
-        },
+            Config::load(&path)?
+        }
+        _ => Config::parse("")?,
     };
 
     security::no_new_privs();
-    let device = PhysicalDevice::open(VID, PID)?;
+    let device = PhysicalDevice::open()?;
     device.set_full_mode()?;
-
-    if let Mode::Probe = mode {
-        security::drop_privileges();
+    if probing {
+        security::drop_privileges()?;
         return probe::run(&device);
     }
 
-    let mut dispatcher = DeviceDispatcher::new(&config)
+    let mut dispatcher = DeviceDispatcher::new(config)
         .map_err(|e| format!("creating the virtual devices: {e} (is /dev/uinput reachable?)"))?;
-    security::drop_privileges();
-
-    let quit = Arc::new(AtomicBool::new(false));
-    for signal in [SIGINT, SIGTERM, SIGQUIT] {
-        register(signal, Arc::clone(&quit))
-            .map_err(|e| format!("registering signal handlers: {e}"))?;
+    security::drop_privileges()?;
+    for signal in [libc::SIGINT, libc::SIGTERM, libc::SIGQUIT] {
+        unsafe { libc::signal(signal, quit as extern "C" fn(_) as libc::sighandler_t) };
     }
 
     println!("The driver is running.");
-    let mut report = Report::default();
-    let mut errors = 0u32;
-
-    while !quit.load(Ordering::Relaxed) {
-        let read = device.read(report.buffer());
-        match read {
-            Ok(len) => {
-                report.set_len(len);
-                match dispatcher.dispatch(&report) {
-                    Ok(()) => errors = 0,
-                    Err(e) => errors = note(errors, format_args!("emitting events: {e}")),
-                }
-            }
+    let mut buffer = [0; REPORT_BYTES];
+    let mut errors = 0;
+    while !QUIT.load(Ordering::Relaxed) {
+        let failure = match device.read(&mut buffer, READ_TIMEOUT) {
+            Ok(report) => dispatcher
+                .dispatch(report)
+                .map_err(|e| format!("emitting events: {e}")),
             Err(RusbError::Timeout | RusbError::Interrupted) => continue,
             Err(RusbError::NoDevice | RusbError::NotFound) => {
                 return Err("device disconnected".into())
             }
-            Err(e) => errors = note(errors, format_args!("reading from the device: {e}")),
+            Err(e) => Err(format!("reading from the device: {e}")),
+        };
+        let Err(message) = failure else {
+            errors = 0;
+            continue;
+        };
+        // Report only the first error of a run so a broken device cannot flood the log.
+        if errors == 0 {
+            eprintln!("mx002: {message}");
         }
-
+        errors += 1;
         if errors >= MAX_CONSECUTIVE_ERRORS {
             return Err(format!(
                 "{MAX_CONSECUTIVE_ERRORS} consecutive errors, giving up"
             ));
         }
     }
-
     println!("\nThe driver has exited.");
     Ok(())
 }
 
-/// Report only the first error of a run so a broken device cannot flood the log.
-fn note(errors: u32, message: std::fmt::Arguments<'_>) -> u32 {
-    if errors == 0 {
-        eprintln!("mx002: {message}");
-    }
-    errors + 1
+fn user_config() -> Option<PathBuf> {
+    env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
+        .map(|dir| dir.join("mx002.conf"))
 }
 
 fn find_config() -> Option<PathBuf> {
-    if unsafe { libc::geteuid() } != 0 {
-        let user_config = env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
-            .map(|dir| dir.join("mx002.conf"));
-
-        if let Some(path) = user_config {
-            if path.is_file() {
-                return Some(path);
-            }
-        }
-    }
-
-    let system = PathBuf::from(SYSTEM_CONFIG);
-    if system.is_file() {
-        Some(system)
-    } else {
-        None
-    }
+    let root = unsafe { libc::geteuid() } == 0;
+    let user = if root { None } else { user_config() };
+    [user, Some("/etc/mx002.conf".into())]
+        .into_iter()
+        .flatten()
+        .find(|path| path.is_file())
 }
 
-/// Write to a locked stdout so a closed pipe does not panic.
-fn list_keys() {
-    use std::io::Write;
-    let stdout = std::io::stdout();
-    let mut out = std::io::BufWriter::new(stdout.lock());
-    for code in 0..=0x2ffu16 {
-        let name = format!("{:?}", evdev::Key::new(code));
-        if !name.starts_with("unknown") && writeln!(out, "{name}").is_err() {
-            return;
-        }
-    }
+fn key_names() -> String {
+    (0..=0x2ff)
+        .map(|code| format!("{:?}\n", evdev::Key::new(code)))
+        .filter(|name| !name.starts_with("unknown"))
+        .collect()
 }

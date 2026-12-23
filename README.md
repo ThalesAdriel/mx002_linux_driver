@@ -39,6 +39,17 @@ Bus 001 Device 005: ID 08f2:6811 Gotop Information Inc. [T501] Driver Inside Tab
 
 ## Installation
 
+The [releases page](https://github.com/ThalesAdriel/mx002_linux_driver/releases)
+has a ready-made binary for x86_64 Linux with glibc 2.31 or newer. No Rust needed:
+
+```bash
+tar xf mx002-*-x86_64-linux.tar.gz
+cd mx002-*-x86_64-linux
+sudo ./install.sh
+```
+
+### From source
+
 You need [Rust](https://www.rust-lang.org/tools/install) installed.
 
 ```bash
@@ -56,7 +67,8 @@ systemctl --user enable --now mx002
 ```
 
 Log out and back in once so your session picks up the `mx002` group. To remove
-everything, run `sudo ./install.sh --uninstall`.
+the driver, run `sudo ./install.sh --uninstall`. To also delete the configuration
+and the `mx002` group, run `sudo ./install.sh --purge`.
 
 ### Manual installation
 
@@ -83,6 +95,19 @@ mx002 --list-keys      # key names the config accepts
 mx002 -c ./my.conf     # test a specific file
 mx002 --no-config      # ignore config files and use the defaults
 ```
+
+### Settings page
+
+```bash
+mx002 --configure
+```
+
+This opens a page, in Portuguese, in your browser with every setting below: record shortcuts from
+the keyboard, pick a connected screen, and adjust the pen. Saving edits
+`~/.config/mx002.conf` in place, keeps your comments, and restarts the service if
+it is running. The page is served only on `127.0.0.1`, under a random address that
+changes on every run, until you press Ctrl+C. To edit another file, add
+`--config PATH`.
 
 ### Keys
 
@@ -187,7 +212,7 @@ untrusted:
   once the devices are open.
 - Running as root, it rejects config files that root does not own, or that group
   or others can write to.
-- Config files have limits on size, line count, and line length, and the driver
+- Config files have a size limit, and the driver
   validates key names against the evdev table.
 - The udev rules grant `/dev/uinput` to the `mx002` group rather than to every
   logged-in user. Anyone in that group can inject input events.
@@ -218,6 +243,16 @@ the tablet stops responding afterward, unplug it and plug it back in.
 ```bash
 cargo test
 cargo clippy --all-targets
+tests/ui.py            # settings page in a headless Firefox
+```
+
+`tests/driver.rs` runs the real binary against a fake libusb and uinput
+(`tests/shim.c`), so it needs a C compiler but no tablet. To compare two builds
+report by report, or to profile them over 1000 rounds:
+
+```bash
+MX002_BASELINE=/path/to/old/mx002 cargo test --release
+MX002_BASELINE=/path/to/old/mx002 cargo test --release --test driver -- --ignored --nocapture
 ```
 
 ## References
