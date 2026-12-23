@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MX002 tablet settings</title>
+<meta name="description" content="Key binds, pen sensitivity and screen mapping for the MX002 tablet driver.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<main>
+  <h1>MX002 tablet settings</h1>
+  <p>Changes are written to <code id="path">mx002.conf</code> when you save.</p>
+  <p id="loading" role="status">Loading settings</p>
+  <noscript><p>This page needs JavaScript. You can also edit the file by hand.</p></noscript>
+
+  <form id="form" novalidate hidden>
+    <section aria-labelledby="buttons">
+      <div>
+        <h2 id="buttons">Tablet buttons</h2>
+        <p>Record a shortcut, or type up to four keys joined by +. Leave a field empty to turn the button off.</p>
+      </div>
+      <div class="combos" data-combos="button" data-ids="0 1 2 3 4 5 6 7 8 9 12 13" data-label="Button"></div>
+    </section>
+
+    <section aria-labelledby="pen">
+      <div>
+        <h2 id="pen">Pen</h2>
+        <p id="pressure"></p>
+      </div>
+      <div>
+        <div class="combos">
+          <div data-combo="pen.4" data-label="First pen button"></div>
+          <div data-combo="pen.6" data-label="Second pen button"></div>
+        </div>
+        <div data-slider="pressure_threshold" data-label="Pressure needed to draw" data-max="2000" data-limit="65535" data-step="10"></div>
+        <div data-slider="pressure_scale" data-label="Stroke strength" data-min="1" data-max="10" data-limit="64"></div>
+        <details>
+          <summary>Calibration</summary>
+          <div class="numbers" data-numbers="pressure_base" data-min="1" data-labels="Raw reading with the pen lifted"></div>
+        </details>
+      </div>
+    </section>
+
+    <section aria-labelledby="mapping">
+      <div>
+        <h2 id="mapping">Screen mapping</h2>
+        <p>The pen reaches the highlighted part of the desktop from the highlighted part of the tablet.</p>
+      </div>
+      <div>
+        <div class="maps">
+          <figure><svg id="tablet-map" role="img" aria-label="Active tablet area" preserveAspectRatio="none"></svg><figcaption>Tablet</figcaption></figure>
+          <figure><svg id="desktop-map" role="img" aria-label="Screen covered by the pen"></svg><figcaption>Desktop</figcaption></figure>
+        </div>
+        <div id="screens" class="choices" role="group" aria-label="Use a connected screen"></div>
+        <p id="screens-status" role="status">Looking for connected screens</p>
+        <div class="checks">
+          <label><input type="checkbox" data-check="swap_axes"> Swap the axes</label>
+          <label><input type="checkbox" data-check="invert_x"> Flip left and right</label>
+          <label><input type="checkbox" data-check="invert_y"> Flip up and down</label>
+        </div>
+        <details>
+          <summary>Exact sizes</summary>
+          <fieldset><legend>Tablet area, in raw units from 0 to 4096</legend>
+            <div class="numbers" data-numbers="tablet_area" data-labels="Left,Top,Right,Bottom"></div></fieldset>
+          <fieldset><legend>Whole desktop, in pixels</legend>
+            <div class="numbers" data-numbers="desktop" data-min="1" data-labels="Width,Height"></div></fieldset>
+          <fieldset><legend>Screen for the pen, in pixels</legend>
+            <div class="numbers" data-numbers="screen" data-labels="Width,Height,From the left,From the top"></div></fieldset>
+        </details>
+      </div>
+    </section>
+
+    <section aria-labelledby="strip">
+      <div>
+        <h2 id="strip">Shortcut strip</h2>
+        <p>The strip printed on the tablet splits into 10 zones. Touching a zone sends its keys instead of drawing.</p>
+      </div>
+      <div>
+        <div class="checks"><label><input type="checkbox" data-check="strip.enabled"> Use the strip</label></div>
+        <div class="combos" data-combos="strip" data-ids="0 1 2 3 4 5 6 7 8 9" data-label="Zone"></div>
+        <details>
+          <summary>Strip position</summary>
+          <fieldset><legend>Strip area, in raw units from 0 to 4096</legend>
+            <div class="numbers" data-numbers="strip.area" data-labels="Left,Top,Right,Bottom"></div></fieldset>
+        </details>
+      </div>
+    </section>
+
+    <section aria-labelledby="repeat">
+      <div>
+        <h2 id="repeat">Key repeat</h2>
+        <p>Applies while a tablet button is held. A speed of 0 turns repeating off.</p>
+      </div>
+      <div>
+        <div data-slider="repeat_delay_ms" data-label="Delay before repeating, in milliseconds" data-max="1000" data-limit="5000" data-step="10"></div>
+        <div data-slider="repeat_rate_hz" data-label="Repeats per second" data-max="60" data-limit="250"></div>
+      </div>
+    </section>
+
+    <button type="button" id="defaults">Restore defaults</button>
+
+    <div id="bar">
+      <p id="status" role="status"></p>
+      <button type="button" id="undo" hidden>Undo</button>
+      <button type="button" id="discard">Discard changes</button>
+      <button type="submit" id="save">Save</button>
+    </div>
+  </form>
+  <datalist id="keys"></datalist>
+</main>
+</body>
+</html>

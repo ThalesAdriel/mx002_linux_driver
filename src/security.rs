@@ -1,5 +1,4 @@
 use std::env;
-use std::process;
 
 /// Stop the process from gaining privileges through execve (setuid, capabilities).
 pub fn no_new_privs() {
@@ -8,40 +7,31 @@ pub fn no_new_privs() {
 
 /// Once USB and uinput are open we no longer need root, so give it up
 /// irreversibly, or abort if that fails.
-pub fn drop_privileges() {
+pub fn drop_privileges() -> Result<(), String> {
     if unsafe { libc::geteuid() } != 0 {
-        return;
+        return Ok(());
     }
-
-    let (uid, gid) = match (env_id("SUDO_UID"), env_id("SUDO_GID")) {
-        (Some(uid), Some(gid)) if uid != 0 && gid != 0 => (uid, gid),
-        _ => {
-            eprintln!(
-                "Warning: running as root. Use the udev rules (see the README) \
-                 or sudo so that privileges can be dropped."
-            );
-            return;
-        }
+    let id = |name| env::var(name).ok()?.parse().ok().filter(|id| *id != 0);
+    let (Some(uid), Some(gid)) = (id("SUDO_UID"), id("SUDO_GID")) else {
+        eprintln!(
+            "Warning: running as root. Use the udev rules (see the README) \
+             or sudo so that privileges can be dropped."
+        );
+        return Ok(());
     };
 
-    let ok = unsafe {
+    let dropped = unsafe {
         libc::setgroups(0, std::ptr::null()) == 0
             && libc::setgid(gid) == 0
             && libc::setuid(uid) == 0
     };
-    if !ok {
-        eprintln!("Failed to drop root privileges.");
-        process::exit(1);
+    if !dropped {
+        return Err("failed to drop root privileges".into());
     }
-
     // Confirm the switch is irreversible before touching any device data.
-    if unsafe { libc::setuid(0) } == 0 || unsafe { libc::geteuid() } != uid {
-        eprintln!("Error: root privileges are still recoverable.");
-        process::exit(1);
+    if unsafe { libc::setuid(0) == 0 || libc::geteuid() != uid } {
+        return Err("root privileges are still recoverable".into());
     }
     println!("Dropped privileges to uid={uid} gid={gid}.");
-}
-
-fn env_id(name: &str) -> Option<u32> {
-    env::var(name).ok()?.parse().ok()
+    Ok(())
 }

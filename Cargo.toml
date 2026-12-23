@@ -8,7 +8,6 @@ description = "User-space driver for the Multilaser MX002 graphics tablet and re
 evdev = "0.12.1"
 libc = "0.2"
 rusb = "0.9.3"
-signal-hook = "0.3.17"
 
 [profile.release]
 strip = true
