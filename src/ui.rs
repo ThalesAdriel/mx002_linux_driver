@@ -12,6 +12,7 @@ use crate::config::{Config, DEFAULTS, MAX_FILE_BYTES};
 
 const TIMEOUT: Option<Duration> = Some(Duration::from_secs(10));
 const MAX_HEAD_BYTES: u64 = 16 * 1024;
+const MAX_DRAIN_BYTES: u64 = 1024 * 1024;
 const TEXT: &str = "text/plain";
 const NOT_FOUND: &str = "<!doctype html><html lang=pt-BR><meta charset=utf-8>\
 <meta name=viewport content='width=device-width'><title>Página não encontrada</title>\
@@ -123,6 +124,11 @@ impl Server {
                 Err(e) => ("500 Internal Server Error", TEXT, e.to_string()),
             }),
             (Some("POST"), Some("config")) if length > MAX_FILE_BYTES => {
+                // Closing with unread data resets the connection and loses the reply.
+                io::copy(
+                    &mut reader.take(length.min(MAX_DRAIN_BYTES)),
+                    &mut io::sink(),
+                )?;
                 let message = format!("O arquivo passaria de {MAX_FILE_BYTES} bytes.");
                 Ok(("413 Content Too Large", TEXT, message))
             }
