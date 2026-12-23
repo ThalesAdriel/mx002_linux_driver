@@ -32,9 +32,8 @@ jobs:
         run: |
           grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
           cd dist && sha256sum -c "mx002-${GITHUB_REF_NAME#v}-x86_64-linux.tar.gz.sha256"
-      # Drop --prerelease once the driver is confirmed on a physical tablet.
       - name: Publish
         run: |
           sed "s/@VERSION@/${GITHUB_REF_NAME#v}/g" packaging/release-notes.md > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --prerelease \
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
             --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes
