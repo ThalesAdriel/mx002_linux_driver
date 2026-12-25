@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=MX002 Tablet
+Comment=Install, configure and remove the MX002 tablet driver
+Comment[pt_BR]=Instale, configure e remova o driver do tablet MX002
+Exec=mx002 --configure
+Icon=mx002
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=tablet;stylus;pen;mesa digitalizadora;

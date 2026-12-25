@@ -2,6 +2,7 @@ mod config;
 mod physical_device;
 mod probe;
 mod security;
+mod setup;
 mod ui;
 mod virtual_device;
 
@@ -16,6 +17,7 @@ use rusb::Error as RusbError;
 
 use config::Config;
 use physical_device::{PhysicalDevice, REPORT_BYTES};
+use setup::Action;
 use virtual_device::DeviceDispatcher;
 
 const READ_TIMEOUT: Duration = Duration::from_secs(1);
@@ -27,7 +29,10 @@ Usage: mx002 [OPTIONS]
 
   -c, --config PATH  read this configuration file
   -n, --no-config    ignore configuration files and use the defaults
-      --configure    edit the configuration in the browser
+      --configure    install, configure or remove the driver in the browser
+      --install      install or update the driver from this executable
+      --uninstall    remove the driver and keep the configuration
+      --purge        remove the driver, the configuration and the mx002 group
       --probe        sweep the device's SET REPORT combinations
       --list-keys    list the key names the configuration accepts
   -h, --help         show this help
@@ -54,6 +59,7 @@ fn main() -> ExitCode {
 fn run() -> Result<(), String> {
     let (mut probing, mut configuring, mut skip_config) = (false, false, false);
     let mut explicit_config = None;
+    let mut action = None;
 
     let mut args = env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -73,12 +79,18 @@ fn run() -> Result<(), String> {
             }
             "--probe" => probing = true,
             "--configure" => configuring = true,
+            "--install" => action = Some(Action::Install),
+            "--uninstall" => action = Some(Action::Uninstall),
+            "--purge" => action = Some(Action::Purge),
             "-n" | "--no-config" => skip_config = true,
             "-c" | "--config" => {
                 explicit_config = Some(PathBuf::from(args.next().ok_or("--config needs a path")?));
             }
             other => return Err(format!("unknown option: {other:?} (try --help)")),
         }
+    }
+    if let Some(action) = action {
+        return setup::run(action);
     }
     if configuring {
         return ui::run(explicit_config);

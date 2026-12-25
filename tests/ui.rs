@@ -5,6 +5,7 @@ use std::net::TcpStream;
 use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::time::Duration;
 use std::{fs, thread};
 
 struct Page {
@@ -29,6 +30,10 @@ impl Page {
         for (tool, script) in [
             ("xrandr", "echo 'DP-1 connected 1920x1080+0+0'"),
             ("systemctl", "echo \"$*\" >> \"$HOME/systemctl.log\""),
+            (
+                "pkexec",
+                "echo \"$*\" > \"$HOME/pkexec.log\"; exec /bin/sh \"$HOME/answer\"",
+            ),
         ] {
             let path = home.join("bin").join(tool);
             fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
@@ -39,6 +44,7 @@ impl Page {
             .env("HOME", &home)
             .env("XDG_CONFIG_HOME", home.join("config"))
             .env("PATH", home.join("bin"))
+            .env("PREFIX", home.join("prefix"))
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
@@ -75,6 +81,11 @@ impl Page {
             format!("POST {base}config HTTP/1.1\r\nHost: {host}\r\nContent-Length: {size}\r\n\r\n{text}")
                 .as_bytes(),
         )
+    }
+
+    fn post(&self, path: &str) -> String {
+        let (base, host) = (&self.base, &self.host);
+        self.raw(format!("POST {base}{path} HTTP/1.1\r\nHost: {host}\r\n\r\n").as_bytes())
     }
 
     fn file(&self) -> PathBuf {
@@ -210,4 +221,72 @@ fn survives_garbage_and_idle_connections() {
     });
     assert!(!page.file().exists());
     drop(idle);
+}
+
+#[test]
+fn installs_and_removes_through_pkexec() {
+    let page = Page::open("manage");
+    let version = env!("CARGO_PKG_VERSION");
+    let driver = format!("{}driver", page.base);
+    assert_eq!(body(&page.get(&driver)), format!("\n{version}"));
+    fs::create_dir_all(page.home.join("prefix/bin")).unwrap();
+    symlink(
+        env!("CARGO_BIN_EXE_mx002"),
+        page.home.join("prefix/bin/mx002"),
+    )
+    .unwrap();
+    assert_eq!(body(&page.get(&driver)), format!("{version}\n{version}"));
+
+    for (action, answer, status, message) in [
+        ("install", "echo Installed.", "200", "Driver instalado."),
+        (
+            "install",
+            "echo Log out and back in to join the mx002 group.",
+            "200",
+            "Saia da sessão",
+        ),
+        ("uninstall", "", "200", "A configuração foi mantida"),
+        ("purge", "", "200", "Driver e configuração removidos"),
+        ("purge", "echo disk full >&2; exit 1", "500", "disk full"),
+        ("install", "exit 126", "500", "cancelada"),
+    ] {
+        fs::write(page.home.join("answer"), answer).unwrap();
+        let reply = page.post(action);
+        assert!(reply.starts_with(&format!("HTTP/1.1 {status} ")), "{reply}");
+        assert!(reply.contains(message), "{reply}");
+        let expected = format!(
+            "env PREFIX={} {} --{action}\n",
+            page.home.join("prefix").display(),
+            env!("CARGO_BIN_EXE_mx002")
+        );
+        assert_eq!(
+            fs::read_to_string(page.home.join("pkexec.log")).unwrap(),
+            expected
+        );
+    }
+    // Only a POST may change the system.
+    assert!(page
+        .get(&format!("{}install", page.base))
+        .starts_with("HTTP/1.1 404 "));
+}
+
+#[test]
+fn ends_after_the_last_page_closes() {
+    let mut page = Page::open("closes");
+    let hold = || {
+        let mut stream = TcpStream::connect(&page.host).unwrap();
+        let (base, host) = (&page.base, &page.host);
+        write!(stream, "GET {base}alive HTTP/1.1\r\nHost: {host}\r\n\r\n").unwrap();
+        let mut start = [0; 15];
+        stream.read_exact(&mut start).unwrap();
+        assert_eq!(&start, b"HTTP/1.1 200 OK");
+        stream
+    };
+    let (first, second) = (hold(), hold());
+    drop(first);
+    thread::sleep(Duration::from_secs(11));
+    assert!(page.child.try_wait().unwrap().is_none(), "a page was open");
+    drop(second);
+    thread::sleep(Duration::from_secs(12));
+    assert!(page.child.try_wait().unwrap().is_some(), "still running");
 }
