@@ -37,4 +37,4 @@ jobs:
         run: |
           sed "s/@VERSION@/${GITHUB_REF_NAME#v}/g" packaging/release-notes.md > notes.md
           gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
-            --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes
+            --title "$GITHUB_REF_NAME" --notes-file notes.md
