@@ -1,0 +1,4 @@
+#!/bin/sh
+# Opened from a file manager, the AppImage gets no arguments: show the page.
+[ "$#" -gt 0 ] || set -- --configure
+exec "$(dirname "$(readlink -f "$0")")/usr/bin/mx002" "$@"

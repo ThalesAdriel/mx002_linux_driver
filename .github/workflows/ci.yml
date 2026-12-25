@@ -22,9 +22,9 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --release --locked
-      - run: shellcheck install.sh packaging/release.sh tests/install.sh
+      - run: shellcheck install.sh packaging/release.sh packaging/AppRun tests/install.sh
 
-  # Tests the archive that a release would publish.
+  # Tests the archive and the AppImage that a release would publish.
   package:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -38,5 +38,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: archive
-          path: target/dist/*.tar.gz*
+          path: |
+            target/dist/*.tar.gz*
+            target/dist/*.AppImage*
           if-no-files-found: error
