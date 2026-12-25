@@ -4,10 +4,7 @@
 
 ### O que mudou
 
-- Coloquei a instalação e a remoção do driver dentro do próprio executável: `--install`, `--uninstall` e `--purge`.
-- Adicionei à página de configuração os botões para instalar e desinstalar.
-- Criei um AppImage, que faz tudo isso com um arquivo só.
-- Fiz o driver iniciar sozinho no login depois de instalado.
+- Adicionei à página de configuração a escolha entre tema claro, escuro e automático.
 
 ### AppImage
 
@@ -43,10 +40,7 @@ Ainda não testei este binário com um tablet físico.
 
 ### What changed
 
-- I moved installing and removing the driver into the executable itself: `--install`, `--uninstall` and `--purge`.
-- I added buttons to the settings page to install and uninstall.
-- I made an AppImage that does all of this with a single file.
-- I made the driver start by itself at login once installed.
+- I added a choice of light, dark or automatic theme to the settings page.
 
 ### AppImage
 

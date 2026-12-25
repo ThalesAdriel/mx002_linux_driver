@@ -8,11 +8,19 @@
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 <script src="app.js" defer></script>
 </head>
 <body>
 <main>
-  <h1>Configurações do tablet MX002</h1>
+  <header>
+    <h1>Configurações do tablet MX002</h1>
+    <div id="themes" role="group" aria-label="Tema da página">
+      <button type="button" value="">Automático</button>
+      <button type="button" value="light">Claro</button>
+      <button type="button" value="dark">Escuro</button>
+    </div>
+  </header>
   <p>Ao salvar, as mudanças vão para <code id="path">mx002.conf</code>.</p>
   <p id="loading" role="status">Carregando as configurações</p>
   <noscript><p>Esta página precisa de JavaScript. Você também pode editar o arquivo à mão.</p></noscript>

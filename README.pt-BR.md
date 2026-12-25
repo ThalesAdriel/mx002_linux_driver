@@ -131,7 +131,8 @@ teclado, escolha um monitor conectado e ajuste a caneta. Salvar edita o
 `~/.config/mx002.conf` no lugar, mantém os seus comentários e reinicia o serviço
 se ele estiver rodando. A página fica disponível só em `127.0.0.1`, em um endereço
 aleatório que muda a cada execução, até você apertar Ctrl+C ou, se foi aberta sem
-terminal, até você fechar a página. Ela também instala e desinstala o driver. Para editar outro
+terminal, até você fechar a página. Ela também instala e desinstala o driver,
+e tem tema claro e escuro: segue o do sistema até você escolher um. Para editar outro
 arquivo, use `--config CAMINHO`.
 
 ### Teclas

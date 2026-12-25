@@ -105,6 +105,7 @@ fn serves_the_page_and_its_data() {
         ("", "<title>Configurações do tablet MX002</title>"),
         ("style.css", "--radius:"),
         ("app.js", "'use strict'"),
+        ("theme.js", "'use strict'"),
         ("icon.svg", "<svg"),
         ("defaults", "button.0  = KEY_TAB"),
         ("keys", "\nKEY_ENTER\n"),

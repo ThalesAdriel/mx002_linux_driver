@@ -443,7 +443,18 @@ async function manage(action) {
   buttons.forEach((button) => { button.disabled = false; });
 }
 
+/* ---- theme ---- */
+
+function chooseTheme(name) {
+  if (name) document.documentElement.dataset.theme = name;
+  else document.documentElement.removeAttribute('data-theme');
+  document.cookie = `mx002-theme=${name}; path=/; max-age=${name ? 34560000 : 0}; SameSite=Strict`;
+  for (const button of $$('#themes button')) button.setAttribute('aria-pressed', String(button.value === name));
+}
+
 async function start() {
+  chooseTheme(document.documentElement.dataset.theme ?? '');
+  for (const button of $$('#themes button')) button.addEventListener('click', () => chooseTheme(button.value));
   // The server closes by itself once no page holds this connection.
   window.alive = new EventSource('alive');
   $('#install').addEventListener('click', () => manage('install'));

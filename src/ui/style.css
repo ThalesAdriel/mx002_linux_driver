@@ -1,6 +1,7 @@
 /* Set --radius to 0 for square corners everywhere. Each part can also be
    overridden on its own through the tokens below it. */
 :root {
+  color-scheme: light dark;
   --radius: 8px;
   --radius-control: var(--radius);
   --radius-track: var(--radius);
@@ -8,31 +9,19 @@
   --radius-figure: var(--radius);
   --radius-focus: var(--radius);
 
-  --ground: oklch(97.5% 0.004 220);
-  --raised: oklch(99% 0.002 220);
-  --ink: oklch(25% 0.015 220);
-  --muted: oklch(45% 0.015 220);
-  --accent: oklch(45% 0.075 215);
-  --on-accent: oklch(99% 0.002 220);
-  --tint: oklch(88% 0.03 215);
-  --error: oklch(48% 0.16 27);
-  --line: oklch(25% 0.015 220 / 0.14);
-  --edge: oklch(25% 0.015 220 / 0.55);
+  --ground: light-dark(oklch(97.5% 0.004 220), oklch(20% 0.01 220));
+  --raised: light-dark(oklch(99% 0.002 220), oklch(25% 0.012 220));
+  --ink: light-dark(oklch(25% 0.015 220), oklch(94% 0.005 220));
+  --muted: light-dark(oklch(45% 0.015 220), oklch(75% 0.012 220));
+  --accent: light-dark(oklch(45% 0.075 215), oklch(78% 0.075 210));
+  --on-accent: light-dark(oklch(99% 0.002 220), oklch(20% 0.01 220));
+  --tint: light-dark(oklch(88% 0.03 215), oklch(36% 0.035 215));
+  --error: light-dark(oklch(48% 0.16 27), oklch(76% 0.13 27));
+  --line: light-dark(oklch(25% 0.015 220 / 0.14), oklch(94% 0.005 220 / 0.14));
+  --edge: light-dark(oklch(25% 0.015 220 / 0.55), oklch(94% 0.005 220 / 0.5));
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ground: oklch(20% 0.01 220);
-    --raised: oklch(25% 0.012 220);
-    --ink: oklch(94% 0.005 220);
-    --muted: oklch(75% 0.012 220);
-    --accent: oklch(78% 0.075 210);
-    --on-accent: oklch(20% 0.01 220);
-    --tint: oklch(36% 0.035 215);
-    --error: oklch(76% 0.13 27);
-    --line: oklch(94% 0.005 220 / 0.14);
-    --edge: oklch(94% 0.005 220 / 0.5);
-  }
-}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--ground); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
@@ -41,11 +30,13 @@ h1, h2 { line-height: 1.2; text-wrap: balance; margin: 0 0 8px; }
 h1 { font-size: 1.875rem; }
 h2 { font-size: 1.25rem; }
 p { margin: 0 0 16px; max-width: 65ch; color: var(--muted); }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 8px 24px; margin-bottom: 16px; }
+#themes { display: flex; flex-wrap: wrap; gap: 8px; }
 code { overflow-wrap: anywhere; color: var(--ink); }
 
 section { display: grid; gap: 16px; padding: 32px 0; border-top: 1px solid var(--line); }
 section > * { min-width: 0; }
-h1 ~ form > section:first-child { margin-top: 24px; }
+header ~ form > section:first-child { margin-top: 24px; }
 @media (min-width: 56rem) { section { grid-template-columns: 17rem 1fr; gap: 48px; } }
 
 label, legend, summary, figcaption { font-weight: 500; }

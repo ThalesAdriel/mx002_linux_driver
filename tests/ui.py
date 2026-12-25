@@ -233,6 +233,20 @@ def scenario(browser, url, conf):
         ratio = browser.js(CONTRAST)
         check(f"text contrast is {ratio:.1f}:1 in the {'dark' if dark else 'light'} theme", ratio >= 4.5)
     browser.shot("desktop-dark")
+    background = "return getComputedStyle(document.body).backgroundColor"
+    dark = browser.js(background)
+    browser.click("#themes [value=light]")
+    light = browser.js(background)
+    check("the light theme wins over a dark system", light != dark)
+    browser.chrome("Services.prefs.setIntPref('layout.css.prefers-color-scheme.content-override', 1)")
+    browser.until("matchMedia('(prefers-color-scheme: light)').matches")
+    browser.click("#themes [value=dark]")
+    check("the dark theme wins over a light system", browser.js(background), dark)
+    load()
+    check("a reload keeps the theme", [browser.js(background), browser.js("return document.querySelector('#themes [value=dark]').ariaPressed")], [dark, "true"])
+    browser.shot("theme-dark")
+    browser.click('#themes [value=""]')
+    check("automatic follows the system", [browser.js(background), browser.js("return document.cookie")], [light, ""])
     square = """document.documentElement.style.setProperty('--radius', '0px');
         return [...document.querySelectorAll('*')].filter((n) => !/^(0px ?)+$/.test(getComputedStyle(n).borderRadius)).length"""
     check("a radius of 0 squares every element", browser.js(square), 0)

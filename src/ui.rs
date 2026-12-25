@@ -174,6 +174,7 @@ impl Server {
             (Some("GET"), Some("")) => ok("text/html", include_str!("ui/index.html")),
             (Some("GET"), Some("style.css")) => ok("text/css", include_str!("ui/style.css")),
             (Some("GET"), Some("app.js")) => ok("text/javascript", include_str!("ui/app.js")),
+            (Some("GET"), Some("theme.js")) => ok("text/javascript", include_str!("ui/theme.js")),
             (Some("GET"), Some("icon.svg")) => ok("image/svg+xml", include_str!("ui/icon.svg")),
             (Some("GET"), Some("defaults")) => ok(TEXT, DEFAULTS),
             (Some("GET"), Some("keys")) => ok(TEXT, &crate::key_names()),
