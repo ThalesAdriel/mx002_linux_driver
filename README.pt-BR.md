@@ -132,7 +132,8 @@ teclado, escolha um monitor conectado e ajuste a caneta. Salvar edita o
 se ele estiver rodando. A página fica disponível só em `127.0.0.1`, em um endereço
 aleatório que muda a cada execução, até você apertar Ctrl+C ou, se foi aberta sem
 terminal, até você fechar a página. Ela também instala e desinstala o driver,
-e tem tema claro e escuro: segue o do sistema até você escolher um. Para editar outro
+e tem tema claro e escuro: segue o do sistema até você escolher um. O idioma,
+português ou inglês, segue o do navegador, e um botão no topo troca. Para editar outro
 arquivo, use `--config CAMINHO`.
 
 ### Teclas

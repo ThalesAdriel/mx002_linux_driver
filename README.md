@@ -125,13 +125,14 @@ mx002 --no-config      # ignore config files and use the defaults
 mx002 --configure
 ```
 
-This opens a page, in Portuguese, in your browser with every setting below: record shortcuts from
+This opens a page, in English or Portuguese, in your browser with every setting below: record shortcuts from
 the keyboard, pick a connected screen, and adjust the pen. Saving edits
 `~/.config/mx002.conf` in place, keeps your comments, and restarts the service if
 it is running. The page is served only on `127.0.0.1`, under a random address that
 changes on every run, until you press Ctrl+C or, when opened without a terminal,
 until you close the page. The page can also install and uninstall the driver,
-and has a light and a dark theme: it follows the system until you pick one. To edit another file, add
+and has a light and a dark theme: it follows the system until you pick one. The language
+follows the browser, and a button at the top changes it. To edit another file, add
 `--config PATH`.
 
 ### Keys

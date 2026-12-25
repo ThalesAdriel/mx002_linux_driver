@@ -5,6 +5,7 @@
 ### O que mudou
 
 - Adicionei à página de configuração a escolha entre tema claro, escuro e automático.
+- Traduzi a página para o inglês. Ela segue o idioma do navegador, e um botão no topo troca.
 
 ### AppImage
 
@@ -41,6 +42,7 @@ Ainda não testei este binário com um tablet físico.
 ### What changed
 
 - I added a choice of light, dark or automatic theme to the settings page.
+- I translated the page to English. It follows the browser language, and a button at the top changes it.
 
 ### AppImage
 
@@ -52,7 +54,7 @@ chmod +x mx002-@VERSION@-x86_64.AppImage
 ./mx002-@VERSION@-x86_64.AppImage --install
 ```
 
-If the system has no FUSE, add `--appimage-extract-and-run`. The settings page is in Portuguese.
+If the system has no FUSE, add `--appimage-extract-and-run`.
 
 ### tar.gz archive
 

@@ -9,21 +9,26 @@
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 <script src="theme.js"></script>
+<script src="lang.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
 <main>
   <header>
     <h1>Configurações do tablet MX002</h1>
-    <div id="themes" role="group" aria-label="Tema da página">
-      <button type="button" value="">Automático</button>
-      <button type="button" value="light">Claro</button>
-      <button type="button" value="dark">Escuro</button>
+    <div id="choices">
+      <button type="button" id="language" lang="en">English</button>
+      <div id="themes" role="group" aria-label="Tema da página">
+        <button type="button" value="">Automático</button>
+        <button type="button" value="light">Claro</button>
+        <button type="button" value="dark">Escuro</button>
+      </div>
     </div>
   </header>
   <p>Ao salvar, as mudanças vão para <code id="path">mx002.conf</code>.</p>
   <p id="loading" role="status">Carregando as configurações</p>
-  <noscript><p>Esta página precisa de JavaScript. Você também pode editar o arquivo à mão.</p></noscript>
+  <noscript><p>Esta página precisa de JavaScript. Você também pode editar o arquivo à mão.</p>
+  <p lang="en">This page needs JavaScript. You can also edit the file by hand.</p></noscript>
 
   <section id="driver" aria-labelledby="driver-title" hidden>
     <div>

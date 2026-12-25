@@ -79,8 +79,8 @@ function register(key, box, input, get, set) {
 function buildCombo(box, key, label) {
   const input = make('input', { id: `field-${key}`, autocomplete: 'off', spellcheck: false });
   input.setAttribute('list', 'keys');
-  const button = make('button', { type: 'button', textContent: 'Gravar' });
-  button.setAttribute('aria-label', `Gravar teclas: ${label}`);
+  const button = make('button', { type: 'button', textContent: t('Gravar') });
+  button.setAttribute('aria-label', t('Gravar teclas: {0}', label));
   box.append(make('label', { htmlFor: input.id, textContent: label }), make('div', { className: 'entry' }, input, button));
   register(key, box, input, () => normalize(key, input.value), (value) => { input.value = value; });
   input.addEventListener('focus', () => suggest(input));
@@ -180,14 +180,14 @@ function record(input, button) {
   const finish = () => {
     controller.abort();
     button.setAttribute('aria-pressed', 'false');
-    button.textContent = 'Gravar';
+    button.textContent = t('Gravar');
     if (!combo.length) return;
     input.value = combo.join('+');
     input.dispatchEvent(new Event('change', { bubbles: true }));
     input.dispatchEvent(new Event('focusout', { bubbles: true }));
   };
   button.setAttribute('aria-pressed', 'true');
-  button.textContent = 'Aperte';
+  button.textContent = t('Aperte');
   addEventListener('keydown', (event) => {
     event.preventDefault();
     event.stopPropagation();
@@ -214,25 +214,25 @@ function values() {
 function problem(key) {
   const { box, get } = fields.get(key);
   const bad = $$('input[type=number]', box).find((input) => !input.checkValidity());
-  if (bad) return `Use um número inteiro de ${bad.min} a ${bad.max}.`;
+  if (bad) return t('Use um número inteiro de {0} a {1}.', bad.min, bad.max);
   const value = get();
   if (/^(button|pen|strip)\.\d/.test(key) && value) {
     const names = value.split('+');
     const unknown = names.find((name) => !keyNames.has(name));
-    if (unknown !== undefined) return `"${unknown}" não é o nome de uma tecla. Escolha uma da lista ou grave o atalho.`;
-    if (names.length > 4) return 'Use no máximo quatro teclas.';
+    if (unknown !== undefined) return t('"{0}" não é o nome de uma tecla. Escolha uma da lista ou grave o atalho.', unknown);
+    if (names.length > 4) return t('Use no máximo quatro teclas.');
   }
   if (key === 'tablet_area' || key === 'strip.area') {
     const [x0, y0, x1, y1] = value.split(',').map(Number);
-    if (x1 <= x0 || y1 <= y0) return 'A direita deve ser maior que a esquerda, e a base maior que o topo.';
+    if (x1 <= x0 || y1 <= y0) return t('A direita deve ser maior que a esquerda, e a base maior que o topo.');
   }
   if (key === 'screen') {
     const [w, h, x, y] = value.split(/[x+]/).map(Number);
     const [width, height] = fields.get('desktop').get().split('x').map(Number);
-    if (x + w > width || y + h > height) return `A tela precisa caber na área de trabalho de ${width} por ${height}.`;
+    if (x + w > width || y + h > height) return t('A tela precisa caber na área de trabalho de {0} por {1}.', width, height);
   }
   if (key === 'strip.enabled' && value === 'true' && ![...Array(10).keys()].some((n) => fields.get(`strip.${n}`).get())) {
-    return 'Defina as teclas de pelo menos uma zona ou desligue a faixa.';
+    return t('Defina as teclas de pelo menos uma zona ou desligue a faixa.');
   }
   return '';
 }
@@ -289,8 +289,8 @@ function preview() {
   const base = Number(now.pressure_base);
   const threshold = Number(now.pressure_threshold);
   $('#pressure').textContent = threshold < base
-    ? `A caneta desenha quando a leitura bruta fica abaixo de ${base - threshold}. O traço mais forte chega a ${base * now.pressure_scale}.`
-    : `A caneta não desenha com estes valores. Deixe a pressão necessária abaixo de ${base}.`;
+    ? t('A caneta desenha quando a leitura bruta fica abaixo de {0}. O traço mais forte chega a {1}.', base - threshold, base * now.pressure_scale)
+    : t('A caneta não desenha com estes valores. Deixe a pressão necessária abaixo de {0}.', base);
 }
 
 function pending() {
@@ -305,11 +305,11 @@ function changed() {
   undo = null;
   $('#undo').hidden = true;
   $('#discard').hidden = !count;
-  say(count ? `${count} ${count === 1 ? 'mudança não salva' : 'mudanças não salvas'}` : 'Nenhuma mudança para salvar');
+  say(count ? t(count === 1 ? '{0} mudança não salva' : '{0} mudanças não salvas', count) : t('Nenhuma mudança para salvar'));
 }
 
 function say(message, failed = false) {
-  $('#status').textContent = failed ? `Erro: ${message}` : message;
+  $('#status').textContent = failed ? t('Erro: {0}', message) : message;
   $('#status').classList.toggle('error', failed);
 }
 
@@ -332,24 +332,12 @@ function replaceAll(next, message) {
 
 /* ---- talking to the driver ---- */
 
-/** The parser reports in English, as it does on the terminal. */
-const TRANSLATIONS = [
-  [/^line (\d+): /, 'linha $1: '],
-  [/unknown setting: /, 'opção desconhecida: '],
-  [/unknown key: (.*) \(see --list-keys\)/, 'tecla desconhecida: $1'],
-  [/expected 'key = value'/, "esperado 'opção = valor'"],
-  [/invalid (?:index|number|boolean): /, 'valor inválido: '],
-  [/out of range (.*)\.\.(.*)/, 'fora do intervalo de $1 a $2'],
-  [/at most (\d+) keys per combination/, 'no máximo $1 teclas por combinação'],
-];
-const translate = (message) => TRANSLATIONS.reduce((text, [from, to]) => text.replace(from, to), message);
-
 async function request(path, options) {
   let response;
   try {
     response = await fetch(path, options);
   } catch {
-    throw new Error('A página perdeu o servidor. Rode mx002 --configure de novo.');
+    throw new Error(t('A página perdeu o servidor. Rode mx002 --configure de novo.'));
   }
   const text = await response.text();
   if (!response.ok) throw Object.assign(new Error(text), { invalid: response.status === 422 });
@@ -361,13 +349,13 @@ async function save(event) {
   const wrong = [...fields.keys()].map((key) => [key, problem(key)]).filter(([, message]) => message);
   wrong.forEach(([key, message]) => showError(key, message));
   if (wrong.length) {
-    say(`Corrija ${wrong.length} ${wrong.length === 1 ? 'campo' : 'campos'} antes de salvar.`, true);
+    say(t(wrong.length === 1 ? 'Corrija {0} campo antes de salvar.' : 'Corrija {0} campos antes de salvar.', wrong.length), true);
     reveal(...wrong[0]);
     return;
   }
   const button = $('#save');
   button.disabled = true;
-  button.textContent = 'Salvando';
+  button.textContent = t('Salvando');
   const sent = values();
   let text = '';
   try {
@@ -376,7 +364,7 @@ async function save(event) {
     const message = await request('config', { method: 'POST', body: text });
     saved = sent;
     changed();
-    if (!pending()) say(message);
+    if (!pending()) say(translate(message));
   } catch (error) {
     say(translate(error.message), true);
     const line = /^line (\d+): (.*)/s.exec(error.message);
@@ -384,7 +372,7 @@ async function save(event) {
     if (error.invalid && fields.has(key)) reveal(key, translate(line[2]));
   }
   button.disabled = false;
-  button.textContent = 'Salvar';
+  button.textContent = t('Salvar');
 }
 
 async function findScreens() {
@@ -393,13 +381,13 @@ async function findScreens() {
   screens = [...text.matchAll(/^(\S+) connected.*?(\d+)x(\d+)\+(\d+)\+(\d+)/gm)]
     .map(([, name, ...numbers]) => ({ name, ...Object.fromEntries(numbers.map((n, i) => ['whxy'[i], Number(n)])) }));
   if (!screens.length) {
-    status.textContent = 'O xrandr não encontrou telas. Digite os tamanhos em "Medidas exatas".';
+    status.textContent = t('O xrandr não encontrou telas. Digite os tamanhos em "Medidas exatas".');
     return;
   }
   const width = Math.max(...screens.map((s) => s.x + s.w));
   const height = Math.max(...screens.map((s) => s.y + s.h));
-  const choices = screens.map((s) => [`${s.name}, ${s.w} por ${s.h}`, `${s.w}x${s.h}+${s.x}+${s.y}`]);
-  if (screens.length > 1) choices.unshift(['Todas as telas', `${width}x${height}+0+0`]);
+  const choices = screens.map((s) => [t('{0}, {1} por {2}', s.name, s.w, s.h), `${s.w}x${s.h}+${s.x}+${s.y}`]);
+  if (screens.length > 1) choices.unshift([t('Todas as telas'), `${width}x${height}+0+0`]);
   $('#screens').replaceChildren(...choices.map(([label, screen]) => {
     const button = make('button', { type: 'button', textContent: label, value: `${width}x${height} ${screen}` });
     button.addEventListener('click', () => {
@@ -419,11 +407,11 @@ async function findScreens() {
 
 async function showDriver(message) {
   const [installed, own] = (await request('driver')).split('\n');
-  $('#install').textContent = !installed ? 'Instalar' : installed === own ? 'Reinstalar' : `Trocar pela versão ${own}`;
+  $('#install').textContent = !installed ? t('Instalar') : installed === own ? t('Reinstalar') : t('Trocar pela versão {0}', own);
   $('#uninstall').hidden = !installed;
   $('#purge-choice').hidden = !installed;
   $('#driver-status').textContent = message
-    ?? (installed ? `A versão ${installed} está instalada.` : 'O driver não está instalado neste computador.');
+    ?? (installed ? t('A versão {0} está instalada.', installed) : t('O driver não está instalado neste computador.'));
   $('#driver').hidden = false;
 }
 
@@ -432,13 +420,13 @@ async function manage(action) {
   const buttons = $$('#driver button');
   buttons.forEach((button) => { button.disabled = true; });
   status.classList.remove('error');
-  status.textContent = 'Aguardando a autorização do sistema';
+  status.textContent = t('Aguardando a autorização do sistema');
   try {
-    await showDriver(await request(action, { method: 'POST' }));
+    await showDriver(translate(await request(action, { method: 'POST' })));
     $('#purge').checked = false;
   } catch (error) {
     status.classList.add('error');
-    status.textContent = `Erro: ${error.message}`;
+    status.textContent = t('Erro: {0}', translate(error.message));
   }
   buttons.forEach((button) => { button.disabled = false; });
 }
@@ -448,11 +436,18 @@ async function manage(action) {
 function chooseTheme(name) {
   if (name) document.documentElement.dataset.theme = name;
   else document.documentElement.removeAttribute('data-theme');
-  document.cookie = `mx002-theme=${name}; path=/; max-age=${name ? 34560000 : 0}; SameSite=Strict`;
+  remember('theme', name);
   for (const button of $$('#themes button')) button.setAttribute('aria-pressed', String(button.value === name));
 }
 
 async function start() {
+  translatePage();
+  const language = $('#language');
+  if (!portuguese) Object.assign(language, { textContent: 'Português', lang: 'pt-BR' });
+  language.addEventListener('click', () => {
+    remember('lang', portuguese ? 'en' : 'pt-BR');
+    location.reload();
+  });
   chooseTheme(document.documentElement.dataset.theme ?? '');
   for (const button of $$('#themes button')) button.addEventListener('click', () => chooseTheme(button.value));
   // The server closes by itself once no page holds this connection.
@@ -460,7 +455,7 @@ async function start() {
   $('#install').addEventListener('click', () => manage('install'));
   $('#uninstall').addEventListener('click', () => {
     if (!$('#purge').checked) manage('uninstall');
-    else if (confirm('Apagar o driver e todas as suas configurações?')) manage('purge');
+    else if (confirm(t('Apagar o driver e todas as suas configurações?'))) manage('purge');
   });
   showDriver().catch(() => {});
   try {
@@ -470,7 +465,7 @@ async function start() {
     saved = { ...defaults, ...parse(text) };
     $('#path').textContent = path;
   } catch (error) {
-    $('#loading').textContent = `Não foi possível carregar as configurações. ${error.message}`;
+    $('#loading').textContent = t('Não foi possível carregar as configurações. {0}', translate(error.message));
     return;
   }
   build();
@@ -478,8 +473,8 @@ async function start() {
   $('#loading').hidden = true;
   $('#form').hidden = false;
   $('#form').addEventListener('submit', save);
-  $('#discard').addEventListener('click', () => replaceAll(saved, 'Mudanças descartadas.'));
-  $('#defaults').addEventListener('click', () => replaceAll(defaults, 'Padrões preenchidos. Salve para mantê-los.'));
+  $('#discard').addEventListener('click', () => replaceAll(saved, t('Mudanças descartadas.')));
+  $('#defaults').addEventListener('click', () => replaceAll(defaults, t('Padrões preenchidos. Salve para mantê-los.')));
   $('#undo').addEventListener('click', () => fill(undo));
   addEventListener('beforeunload', (event) => { if (pending()) event.preventDefault(); });
   findScreens();

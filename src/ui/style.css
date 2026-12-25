@@ -31,7 +31,8 @@ h1 { font-size: 1.875rem; }
 h2 { font-size: 1.25rem; }
 p { margin: 0 0 16px; max-width: 65ch; color: var(--muted); }
 header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 8px 24px; margin-bottom: 16px; }
-#themes { display: flex; flex-wrap: wrap; gap: 8px; }
+#choices, #themes { display: flex; flex-wrap: wrap; gap: 8px; }
+#choices { column-gap: 24px; }
 code { overflow-wrap: anywhere; color: var(--ink); }
 
 section { display: grid; gap: 16px; padding: 32px 0; border-top: 1px solid var(--line); }

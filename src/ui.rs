@@ -21,7 +21,8 @@ const TEXT: &str = "text/plain";
 const EVENTS: &str = "text/event-stream";
 const NOT_FOUND: &str = "<!doctype html><html lang=pt-BR><meta charset=utf-8>\
 <meta name=viewport content='width=device-width'><title>Página não encontrada</title>\
-<h1>Página não encontrada</h1><p>Abra o endereço que o <code>mx002 --configure</code> mostrou.";
+<h1>Página não encontrada</h1><p>Abra o endereço que o <code>mx002 --configure</code> mostrou.\
+<p lang=en>Page not found. Open the address that <code>mx002 --configure</code> printed.";
 
 type Reply = (&'static str, &'static str, String);
 
@@ -174,6 +175,7 @@ impl Server {
             (Some("GET"), Some("")) => ok("text/html", include_str!("ui/index.html")),
             (Some("GET"), Some("style.css")) => ok("text/css", include_str!("ui/style.css")),
             (Some("GET"), Some("app.js")) => ok("text/javascript", include_str!("ui/app.js")),
+            (Some("GET"), Some("lang.js")) => ok("text/javascript", include_str!("ui/lang.js")),
             (Some("GET"), Some("theme.js")) => ok("text/javascript", include_str!("ui/theme.js")),
             (Some("GET"), Some("icon.svg")) => ok("image/svg+xml", include_str!("ui/icon.svg")),
             (Some("GET"), Some("defaults")) => ok(TEXT, DEFAULTS),

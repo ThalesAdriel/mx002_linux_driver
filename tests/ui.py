@@ -23,6 +23,7 @@ class Firefox:
             port = probe.getsockname()[1]
         with open(f"{profile}/user.js", "w") as prefs:
             prefs.write(f'user_pref("marionette.port", {port});\n')
+            prefs.write('user_pref("intl.accept_languages", "pt-BR, pt, en");\n')
         self.process = subprocess.Popen(
             ["firefox", "--headless", "--marionette", "--no-remote", "--profile", profile],
             env=os.environ | {"MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"},
@@ -247,6 +248,32 @@ def scenario(browser, url, conf):
     browser.shot("theme-dark")
     browser.click('#themes [value=""]')
     check("automatic follows the system", [browser.js(background), browser.js("return document.cookie")], [light, ""])
+    check("Portuguese is the language of this browser", browser.text("h1"), "Configurações do tablet MX002")
+    browser.click("#language")
+    browser.until("document.documentElement.lang === 'en' && !document.querySelector('#form').hidden && document.querySelector('#screens button')")
+    check("the page changes to English", [browser.text("h1"), browser.text("#save"), browser.text("#language")], ["MX002 tablet settings", "Save", "Português"])
+    browser.shot("english")
+    browser.type('[id="field-button.2"]', "nope")
+    save("Error: Fix 1 field")
+    browser.type('[id="field-button.2"]', "KEY_F2")
+    save("Saved. ")
+    browser.type('[id="field-button.2"]', "alt")
+    save("Saved. ")
+    manage("#uninstall", "The configuration was kept")
+    manage("#install", "Driver installed")
+    check("nothing is left in Portuguese", browser.js("return [...untranslated]"), [])
+    browser.js("document.querySelectorAll('details').forEach((d) => { d.open = true; })")
+    letters = """return [document.body.innerText, ...[...document.querySelectorAll('[aria-label]')].map((n) => n.ariaLabel)]
+        .join(' ').replace('Português', '').match(/[^ ]*[ãõçáéíóúâêô][^ ]*/gi)"""
+    check("no Portuguese accents remain", browser.js(letters), None)
+    browser.chrome("gBrowser.selectedBrowser.browsingContext.fullZoom = 2")
+    browser("WebDriver:SetWindowRect", width=640, height=1800)
+    browser.until("innerWidth === 320")
+    check("English fits at 320px", browser.js("return document.documentElement.scrollWidth <= innerWidth"))
+    browser.chrome("gBrowser.selectedBrowser.browsingContext.fullZoom = 1")
+    browser("WebDriver:SetWindowRect", width=1280, height=900)
+    browser.click("#language")
+    browser.until("document.documentElement.lang === 'pt-BR' && !document.querySelector('#form').hidden")
     square = """document.documentElement.style.setProperty('--radius', '0px');
         return [...document.querySelectorAll('*')].filter((n) => !/^(0px ?)+$/.test(getComputedStyle(n).borderRadius)).length"""
     check("a radius of 0 squares every element", browser.js(square), 0)

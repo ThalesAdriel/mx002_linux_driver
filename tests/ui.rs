@@ -106,6 +106,7 @@ fn serves_the_page_and_its_data() {
         ("style.css", "--radius:"),
         ("app.js", "'use strict'"),
         ("theme.js", "'use strict'"),
+        ("lang.js", "'use strict'"),
         ("icon.svg", "<svg"),
         ("defaults", "button.0  = KEY_TAB"),
         ("keys", "\nKEY_ENTER\n"),
