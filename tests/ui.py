@@ -8,6 +8,12 @@ import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time
 BINARY = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "target/release/mx002")
 SHOTS = sys.argv[2] if len(sys.argv) > 2 else None
 START = "# my notes\nbutton.0 = KEY_A  # brush\nbutton.10 = KEY_X\nswap_axes = no\n"
+# Called as: pkexec env PREFIX=... /path/to/mx002 --action
+PKEXEC = """PATH=/usr/bin:/bin; bin="${2#PREFIX=}/bin"
+case "$4" in
+    --install) mkdir -p "$bin" && cp "$3" "$bin/mx002" ;;
+    *) rm "$bin/mx002" ;;
+esac"""
 
 
 class Firefox:
@@ -134,6 +140,22 @@ def scenario(browser, url, conf):
     check("nothing is pending at first", browser.js("return pending()"), 0)
     browser.shot("desktop-light")
 
+    def manage(button, expected):
+        browser.click(button)
+        browser.until("document.querySelector('#driver-status').textContent.includes(arguments[0])", expected)
+        browser.until("!document.querySelector('#install').disabled")
+
+    check("the driver is not installed", [browser.text("#install"), browser.js("return document.querySelector('#uninstall').hidden")], ["Instalar", True])
+    manage("#install", "Driver instalado")
+    check("it can be removed now", [browser.text("#install"), browser.js("return document.querySelector('#uninstall').hidden")], ["Reinstalar", False])
+    browser.shot("installed")
+    manage("#uninstall", "A configuração foi mantida")
+    manage("#install", "Driver instalado")
+    browser.click("#purge")
+    browser.js("window.confirm = () => true")
+    manage("#uninstall", "Driver e configuração removidos")
+    manage("#install", "Driver instalado")
+
     save("Salvo")
     check("saving without changes keeps the file", open(conf).read(), START)
 
@@ -220,7 +242,8 @@ def main():
     work = tempfile.mkdtemp(prefix="mx002-ui-")
     os.makedirs(f"{work}/bin"), os.makedirs(f"{work}/profile"), os.makedirs(f"{work}/config")
     screens = "HDMI-0 connected primary 2560x1080+0+0\\nDP-2 connected 1680x1050+2560+84\\n"
-    for name, script in (("xrandr", f"printf '{screens}'"), ("systemctl", "exit 1")):
+    for name, script in (("xrandr", f"printf '{screens}'"), ("systemctl", "exit 1"),
+                         ("pkexec", PKEXEC)):
         with open(f"{work}/bin/{name}", "w") as tool:
             tool.write(f"#!/bin/sh\n{script}\n")
         os.chmod(f"{work}/bin/{name}", 0o755)
@@ -228,7 +251,7 @@ def main():
     with open(conf, "w") as out:
         out.write(START)
     server = subprocess.Popen([BINARY, "--configure"], stdout=subprocess.PIPE, text=True,
-                              env={"HOME": work, "XDG_CONFIG_HOME": f"{work}/config", "PATH": f"{work}/bin"})
+                              env={"HOME": work, "XDG_CONFIG_HOME": f"{work}/config", "PATH": f"{work}/bin", "PREFIX": f"{work}/prefix"})
     browser = None
     try:
         url = re.search(r"http\S+", server.stdout.readline())[0]

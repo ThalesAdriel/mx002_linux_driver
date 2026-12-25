@@ -38,13 +38,30 @@ Bus 001 Device 005: ID 08f2:6811 Gotop Information Inc. [T501] Driver Inside Tab
 ## Instalação
 
 A [página de releases](https://github.com/ThalesAdriel/mx002_linux_driver/releases)
-tem um binário pronto para Linux x86_64 com glibc 2.31 ou mais nova. Não precisa de
-Rust:
+tem arquivos prontos para Linux x86_64 com glibc 2.31 ou mais nova. Não precisa de
+Rust.
+
+### AppImage
+
+Um arquivo só, que instala, configura e remove o driver. Permita a execução e dê
+dois cliques para abrir a [página de configuração](#página-de-configuração), que
+tem botões para instalar e desinstalar. No terminal:
+
+```bash
+chmod +x mx002-*-x86_64.AppImage
+./mx002-*-x86_64.AppImage              # abre a página
+./mx002-*-x86_64.AppImage --install
+```
+
+O driver é copiado para o sistema, então você pode apagar o AppImage depois. Sem
+FUSE, acrescente `--appimage-extract-and-run`.
+
+### Arquivo tar.gz
 
 ```bash
 tar xf mx002-*-x86_64-linux.tar.gz
 cd mx002-*-x86_64-linux
-sudo ./install.sh
+./mx002 --install
 ```
 
 ### A partir do código
@@ -54,20 +71,25 @@ Você precisa do [Rust](https://wiki.archlinux.org/title/rust) instalado.
 ```bash
 git clone https://github.com/marvinbelfort/mx002_linux_driver.git
 cd mx002_linux_driver
-sudo ./install.sh
+./install.sh
 ```
 
-O script compila o projeto como o seu usuário em vez de como root, instala o
-binário em `/usr/local/bin`, cria o grupo `mx002` e te adiciona nele, instala as
-regras udev e instala um serviço systemd de usuário. Depois:
+O script compila o projeto como o seu usuário e roda `mx002 --install`.
+
+### Instalar, atualizar e desinstalar
+
+O próprio executável faz tudo, e pede a sua senha pelo `sudo` ou pelo `pkexec`:
 
 ```bash
-systemctl --user enable --now mx002
+mx002 --install      # instala, ou atualiza para esta versão
+mx002 --uninstall    # remove, mantendo a configuração e o grupo
+mx002 --purge        # remove tudo
 ```
 
-Faça logout e login uma vez para que a sessão pegue o grupo `mx002`. Para
-remover o driver, rode `sudo ./install.sh --uninstall`. Para apagar também a
-configuração e o grupo `mx002`, rode `sudo ./install.sh --purge`.
+A instalação copia o binário para `/usr/local/bin`, adiciona uma entrada no menu,
+cria o grupo `mx002` e te adiciona nele, instala as regras udev e ativa um serviço
+systemd de usuário que inicia no login. Faça logout e login uma vez para que a
+sessão pegue o grupo `mx002`.
 
 ### Instalação manual
 
@@ -108,7 +130,8 @@ Abre no navegador uma página com todas as opções abaixo: grave atalhos pelo
 teclado, escolha um monitor conectado e ajuste a caneta. Salvar edita o
 `~/.config/mx002.conf` no lugar, mantém os seus comentários e reinicia o serviço
 se ele estiver rodando. A página fica disponível só em `127.0.0.1`, em um endereço
-aleatório que muda a cada execução, até você apertar Ctrl+C. Para editar outro
+aleatório que muda a cada execução, até você apertar Ctrl+C ou, se foi aberta sem
+terminal, até você fechar a página. Ela também instala e desinstala o driver. Para editar outro
 arquivo, use `--config CAMINHO`.
 
 ### Teclas
@@ -257,7 +280,7 @@ MX002_BASELINE=/caminho/do/mx002/antigo cargo test --release
 MX002_BASELINE=/caminho/do/mx002/antigo cargo test --release --test driver -- --ignored --nocapture
 ```
 
-O CI roda tudo isso, além de instalar e desinstalar o pacote, a cada push e pull
+O CI roda tudo isso, além de instalar e desinstalar o pacote e o AppImage, a cada push e pull
 request. Para publicar um release, mude a versão no `Cargo.toml`, faça o commit e envie
 uma tag igual, como `v1.2.3`.
 

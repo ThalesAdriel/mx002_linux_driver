@@ -17,6 +17,21 @@
   <p id="loading" role="status">Carregando as configurações</p>
   <noscript><p>Esta página precisa de JavaScript. Você também pode editar o arquivo à mão.</p></noscript>
 
+  <section id="driver" aria-labelledby="driver-title" hidden>
+    <div>
+      <h2 id="driver-title">Driver</h2>
+      <p>O sistema pede a sua senha para instalar ou remover.</p>
+    </div>
+    <div>
+      <p id="driver-status" role="status"></p>
+      <div class="choices">
+        <button type="button" id="install">Instalar</button>
+        <button type="button" id="uninstall">Desinstalar</button>
+      </div>
+      <div class="checks" id="purge-choice"><label><input type="checkbox" id="purge"> Ao desinstalar, apagar também a configuração</label></div>
+    </div>
+  </section>
+
   <form id="form" novalidate hidden>
     <section aria-labelledby="buttons">
       <div>

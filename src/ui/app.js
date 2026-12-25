@@ -415,7 +415,43 @@ async function findScreens() {
   preview();
 }
 
+/* ---- installing and removing ---- */
+
+async function showDriver(message) {
+  const [installed, own] = (await request('driver')).split('\n');
+  $('#install').textContent = !installed ? 'Instalar' : installed === own ? 'Reinstalar' : `Trocar pela versão ${own}`;
+  $('#uninstall').hidden = !installed;
+  $('#purge-choice').hidden = !installed;
+  $('#driver-status').textContent = message
+    ?? (installed ? `A versão ${installed} está instalada.` : 'O driver não está instalado neste computador.');
+  $('#driver').hidden = false;
+}
+
+async function manage(action) {
+  const status = $('#driver-status');
+  const buttons = $$('#driver button');
+  buttons.forEach((button) => { button.disabled = true; });
+  status.classList.remove('error');
+  status.textContent = 'Aguardando a autorização do sistema';
+  try {
+    await showDriver(await request(action, { method: 'POST' }));
+    $('#purge').checked = false;
+  } catch (error) {
+    status.classList.add('error');
+    status.textContent = `Erro: ${error.message}`;
+  }
+  buttons.forEach((button) => { button.disabled = false; });
+}
+
 async function start() {
+  // The server closes by itself once no page holds this connection.
+  window.alive = new EventSource('alive');
+  $('#install').addEventListener('click', () => manage('install'));
+  $('#uninstall').addEventListener('click', () => {
+    if (!$('#purge').checked) manage('uninstall');
+    else if (confirm('Apagar o driver e todas as suas configurações?')) manage('purge');
+  });
+  showDriver().catch(() => {});
   try {
     const [names, base, text, path] = await Promise.all(['keys', 'defaults', 'config', 'path'].map((name) => request(name)));
     keyNames = new Set(names.trim().split('\n'));

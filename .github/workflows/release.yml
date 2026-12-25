@@ -28,10 +28,11 @@ jobs:
         with:
           name: archive
           path: dist
-      - name: Check that the tag, Cargo.toml and the archive agree
+      - name: Check that the tag, Cargo.toml and the files agree
         run: |
           grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
-          cd dist && sha256sum -c "mx002-${GITHUB_REF_NAME#v}-x86_64-linux.tar.gz.sha256"
+          cd dist && sha256sum -c "mx002-${GITHUB_REF_NAME#v}-x86_64-linux.tar.gz.sha256" \
+            "mx002-${GITHUB_REF_NAME#v}-x86_64.AppImage.sha256"
       - name: Publish
         run: |
           sed "s/@VERSION@/${GITHUB_REF_NAME#v}/g" packaging/release-notes.md > notes.md

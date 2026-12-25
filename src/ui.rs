@@ -1,19 +1,24 @@
 //! Settings page: a tiny HTTP server for one user on the loopback interface.
 
 use std::fs;
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, BufReader, IsTerminal, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
 use crate::config::{Config, DEFAULTS, MAX_FILE_BYTES};
+use crate::setup::{self, Action};
 
 const TIMEOUT: Option<Duration> = Some(Duration::from_secs(10));
+/// Long enough for a reload to come back.
+const CLOSE_DELAY: Duration = Duration::from_secs(10);
 const MAX_HEAD_BYTES: u64 = 16 * 1024;
 const MAX_DRAIN_BYTES: u64 = 1024 * 1024;
 const TEXT: &str = "text/plain";
+const EVENTS: &str = "text/event-stream";
 const NOT_FOUND: &str = "<!doctype html><html lang=pt-BR><meta charset=utf-8>\
 <meta name=viewport content='width=device-width'><title>Página não encontrada</title>\
 <h1>Página não encontrada</h1><p>Abra o endereço que o <code>mx002 --configure</code> mostrou.";
@@ -25,6 +30,9 @@ struct Server {
     host: String,
     /// "/<random key>/": other local users and web pages cannot guess it.
     base: String,
+    /// Pages open now, and pages opened so far.
+    open: AtomicUsize,
+    opened: AtomicUsize,
 }
 
 pub fn run(explicit: Option<PathBuf>) -> Result<(), String> {
@@ -53,7 +61,13 @@ pub fn run(explicit: Option<PathBuf>) -> Result<(), String> {
         .stderr(Stdio::null())
         .spawn();
 
-    let server = Arc::new(Server { target, host, base });
+    let server = Arc::new(Server {
+        target,
+        host,
+        base,
+        open: AtomicUsize::new(0),
+        opened: AtomicUsize::new(0),
+    });
     for stream in listener.incoming().flatten() {
         let server = Arc::clone(&server);
         // A browser may hold idle connections open, so each one gets a thread.
@@ -62,11 +76,40 @@ pub fn run(explicit: Option<PathBuf>) -> Result<(), String> {
     Ok(())
 }
 
+fn manage(action: Action) -> Reply {
+    let failed = |message| ("500 Internal Server Error", TEXT, message);
+    let output = match setup::run_from_page(action) {
+        Ok(output) => output,
+        Err(e) => return failed(format!("Não foi possível pedir a senha: {e}.")),
+    };
+    // pkexec uses these codes when it does not get the authorization.
+    if matches!(output.status.code(), Some(126 | 127)) {
+        return failed("A autorização foi cancelada ou negada. Nada mudou.".into());
+    }
+    if !output.status.success() {
+        let errors = String::from_utf8_lossy(&output.stderr);
+        return failed(format!("Não foi possível concluir: {}", errors.trim()));
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let message = match action {
+        Action::Install if text.contains(setup::RELOGIN) => {
+            "Driver instalado. Saia da sessão e entre de novo para ele começar a funcionar."
+        }
+        Action::Install => "Driver instalado.",
+        Action::Uninstall => "Driver removido. A configuração foi mantida.",
+        Action::Purge => "Driver e configuração removidos.",
+    };
+    ("200 OK", TEXT, message.into())
+}
+
 impl Server {
     fn serve(&self, mut stream: TcpStream) -> io::Result<()> {
         stream.set_read_timeout(TIMEOUT)?;
         stream.set_write_timeout(TIMEOUT)?;
         let (status, kind, body) = self.answer(&stream)?;
+        if kind == EVENTS {
+            return self.hold(stream);
+        }
         write!(
             stream,
             "HTTP/1.1 {status}\r\nContent-Type: {kind}; charset=utf-8\r\n\
@@ -76,6 +119,27 @@ impl Server {
              Referrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n\r\n{body}",
             body.len()
         )
+    }
+
+    /// An open page holds this connection. Without a terminal there is no
+    /// Ctrl+C, so the program ends after the last page closes.
+    fn hold(&self, mut stream: TcpStream) -> io::Result<()> {
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Type: {EVENTS}\r\nCache-Control: no-store\r\n\r\n"
+        )?;
+        stream.set_read_timeout(None)?;
+        self.opened.fetch_add(1, Ordering::SeqCst);
+        self.open.fetch_add(1, Ordering::SeqCst);
+        let _ = io::copy(&mut stream, &mut io::sink());
+        if self.open.fetch_sub(1, Ordering::SeqCst) == 1 && !io::stdout().is_terminal() {
+            let opened = self.opened.load(Ordering::SeqCst);
+            std::thread::sleep(CLOSE_DELAY);
+            if self.opened.load(Ordering::SeqCst) == opened {
+                std::process::exit(0);
+            }
+        }
+        Ok(())
     }
 
     fn answer(&self, stream: &TcpStream) -> io::Result<Reply> {
@@ -114,6 +178,14 @@ impl Server {
             (Some("GET"), Some("defaults")) => ok(TEXT, DEFAULTS),
             (Some("GET"), Some("keys")) => ok(TEXT, &crate::key_names()),
             (Some("GET"), Some("path")) => ok(TEXT, &self.target.to_string_lossy()),
+            (Some("GET"), Some("alive")) => ok(EVENTS, ""),
+            (Some("GET"), Some("driver")) => {
+                let installed = setup::installed_version().unwrap_or_default();
+                ok(TEXT, &format!("{installed}\n{}", env!("CARGO_PKG_VERSION")))
+            }
+            (Some("POST"), Some("install")) => Ok(manage(Action::Install)),
+            (Some("POST"), Some("uninstall")) => Ok(manage(Action::Uninstall)),
+            (Some("POST"), Some("purge")) => Ok(manage(Action::Purge)),
             (Some("GET"), Some("screens")) => {
                 let output = Command::new("xrandr").arg("--query").output();
                 let text = output.map(|o| o.stdout).unwrap_or_default();
